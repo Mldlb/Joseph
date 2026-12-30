@@ -673,8 +673,9 @@ if(typeof module!=='undefined') module.exports={parseXlsxBytes,buildImport,parse
 
 <script id="ui">
 const EDITION='user';const ADMIN_PUB={"kty":"EC","crv":"P-256","x":"cBVa_TvNUxqy9birO9bkUj6lsqaOBFPNp2ydeWErI4g","y":"X_jh6SNlPxYM8sRQVJBwgbK1EcysvtLgp1L7SD1eSJw"};
-const APP_VERSION=41;
+const APP_VERSION=42;
 const NEWS=[
+ {v:42,d:'28/12/2026',items:['Paramètres, « Ajouter la sauvegarde » : reprend maintenant toutes vos données. Avant, les scénarios, le patrimoine, les budgets, les lignes et postes ajoutés, les crédits comparés et les noms de comptes n\'étaient pas repris. Un contrôle vérifie l\'enregistrement et affiche le détail repris.']},
  {v:41,d:'28/12/2026',items:['Projets à venir : nouveaux types « Baisse ou arrêt d\'une dépense existante » (ex. fin du loyer) et « Baisse ou arrêt d\'un revenu existant » (ex. fin d\'une allocation). Choisissez la ligne du tableau, puis « Arrêter » (moyenne des 12 derniers mois reprise) ou « Réduire de ».']},
  {v:40,d:'28/12/2026',items:['Projets à venir : chaque dépense, revenu ou épargne d\'un scénario a une régularité : une fois, chaque mois, chaque trimestre, chaque semestre ou chaque année. Le montant saisi est celui de chaque échéance. Vos lignes déjà saisies restent « chaque mois » ou « une fois ».','Explication du signe moins clarifiée : tapez toujours le montant sans signe, sauf pour une baisse de revenu.']},
  {v:39,d:'28/12/2026',items:['Projets à venir : chaque dépense ou revenu d\'un scénario a un bouton « Modifier » (type, nom, montant, début, fin) à côté de « Supprimer ».']},
@@ -801,6 +802,35 @@ async function openVault(pw,pw2){
 let UPG_FAIL=false,PREV=null;
 const fpState=X=>JSON.stringify({n:(X.tx||[]).length,a:Math.round((X.tx||[]).reduce((x,t)=>x+(+t.amount||0),0)*100),c:Object.keys(X.comments||{}).length,p:((X.proj||{}).scen||[]).length,m:Object.keys(X.manual||{}).length});
 async function upgTest(fp0){try{const o=JSON.parse(stored());const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.i)},KEY,unb64(o.d));const X=JSON.parse(new TextDecoder().decode(pt));return fpState(X)===fp0;}catch(e){return false;}}
+function mergeState(A,B){
+  const O=Object.assign,same=(x,y)=>JSON.stringify(x)===JSON.stringify(y),nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const LOCAL=['displayName','seenV','dirName','dirSeen','admin'];
+  const isNew=!(A.tx||[]).length&&!Object.keys(A.manual||{}).length&&!Object.keys(A.comments||{}).length&&!Object.keys(A.patrimoine||{}).length&&!Object.keys(A.rules||{}).length&&!Object.keys(A.budgets||{}).length&&!((A.custom||{}).subs||[]).length&&!((A.custom||{}).postes||[]).length&&!((A.pat||{}).assets||[]).length&&!((A.pat||{}).debts||[]).length&&!((A.proj||{}).scen||[]).some(s=>(s.items||[]).length)&&!(A.cap||{}).taux&&!(A.cmpCr||[]).some(x=>+x.cap!==200000);
+  if(EDITION==='admin'&&!(A.admin||{}).priv&&B.admin)A.admin=B.admin;
+  if(isNew){for(const k in B)if(!LOCAL.includes(k))A[k]=B[k];return A;}
+  const ids=new Set((B.tx||[]).map(t=>t.stmt));
+  A.tx=A.tx.filter(t=>!ids.has(t.stmt)).concat(B.tx||[]);
+  ['rules','comments','patrimoine','soldes','budgets','accNames'].forEach(k=>{A[k]=O({},A[k]||{},B[k]||{});});
+  A.manual=A.manual||{};
+  for(const e in B.manual||{}){const M=A.manual[e]=O({},A.manual[e]||{});for(const k in B.manual[e]){const v=B.manual[e][k],o=M[k];M[k]=Array.isArray(v)&&Array.isArray(o)?Array.from({length:Math.max(v.length,o.length)},(_,i)=>v[i]||o[i]||0):v;}}
+  if(B.retrait)A.retrait=true;
+  if(B.children)A.children=B.children.concat((A.children||[]).slice(B.children.length));
+  if(B.adults&&(!A.adults||A.adults.every((x,i)=>x==='Adulte '+(i+1))))A.adults=B.adults;
+  A.lineSpan=O({},B.lineSpan||{},A.lineSpan||{});
+  const C=A.custom=O({},A.custom||{}),D=B.custom||{};['subs','postes','hidden'].forEach(k=>C[k]=(C[k]||[]).slice());
+  (D.postes||[]).forEach(p=>{if(!C.postes.some(x=>x.id===p.id))C.postes.push(p);});
+  (D.subs||[]).forEach(p=>{if(!C.subs.some(x=>x.poste===p.poste&&x.name===p.name))C.subs.push(p);});
+  const used=new Set((B.tx||[]).map(t=>t.poste+'|'+t.sub));for(const e in B.manual||{})for(const k in B.manual[e])if(MANUAL[k])used.add(MANUAL[k].slice(0,2).join('|'));
+  C.hidden=C.hidden.filter(h=>!used.has(h.poste+'|'+h.name));
+  if(B.pat){const P=A.pat=O({},A.pat||{});['assets','debts'].forEach(k=>{const L=(P[k]||[]).slice();(B.pat[k]||[]).forEach(x=>{const i=L.findIndex(y=>y.id===x.id);if(i<0)L.push(x);else if(L[i].name!==x.name)L.push(O({},x,{id:nid(k[0])}));else if(!(L[i].date>x.date))L[i]=x;});P[k]=L;});}
+  if(B.proj){const P=A.proj=O({},B.proj,A.proj||{}),body=s=>O({},s,{id:0,name:0}),vide=s=>s.name==='Mon scénario'&&!(s.items||[]).length&&!Object.keys(s.ovr||{}).length,L=(P.scen||[]).filter(s=>!vide(s));
+    if(A.proj.scen!==B.proj.scen)(B.proj.scen||[]).forEach(s=>{if(vide(s)||L.some(y=>(y.name===s.name||y.name===s.name+' (sauvegarde)')&&same(body(y),body(s)))) return;const nm=L.some(y=>y.name===s.name)?s.name+' (sauvegarde)':s.name;L.push(O({},s,{id:L.some(y=>y.id===s.id)?nid('s'):s.id,name:nm}));});
+    P.scen=L.length?L:P.scen;}
+  if(B.cmpCr){const L=(A.cmpCr||[]).slice();B.cmpCr.forEach(x=>{if(L.some(y=>same(O({},y,{id:0}),O({},x,{id:0})))) return;L.push(L.some(y=>y.id===x.id)?O({},x,{id:nid('c')}):x);});A.cmpCr=L;}
+  if(B.cap&&!(A.cap||{}).taux)A.cap=B.cap;
+  for(const k in B)if(A[k]===undefined&&!LOCAL.includes(k))A[k]=B[k];
+  return A;
+}
 async function prevRestore(){
   if(!PREV) return alert2('Aucune copie d\'avant mise à jour.');
   if(!confirm('Remettre vos données du '+PREV.d.split('-').reverse().join('/')+' (avant la version '+PREV.to+') ? Les changements faits depuis seront perdus. Faites d\'abord une sauvegarde si besoin.')) return;
@@ -1889,7 +1919,7 @@ function settingsView(){
   <div class="row"><button data-act="backup">Enregistrer la sauvegarde sous…</button>${PREV?`<button data-act="prevrest" title="Copie gardée automatiquement avant la mise à jour">Revenir aux données d'avant la version ${PREV.to} (${PREV.d.split('-').reverse().join('/')})</button>`:''}</div></div>
   <div class="card">${hd('Relevés reçus')}${stmtList()}</div>
   <div class="card">${hd('Dossier des relevés')}<p class="mut">Choisissez une fois le dossier où vous rangez vos relevés PDF (sous-dossiers compris). Ensuite, le bouton « Lire mon dossier » importe seulement les nouveaux relevés. Le navigateur demande votre accord à chaque ouverture. Chrome ou Edge sur ordinateur uniquement.</p><p class="mut">Dossier : ${S.dirName?esc(S.dirName):'aucun'}${S.dirSeen?' · '+Object.keys(S.dirSeen).length+' fichiers déjà lus':''}. Vos notes sont maintenant dans l'onglet « Amélioration ».</p><div class="row"><button data-act="dirpick">${S.dirName?'Changer de dossier':'Choisir le dossier'}</button>${S.dirName?'<button class="pri" data-act="dirscan">Lire mon dossier</button><button data-act="dirforget">Oublier ce dossier</button>':''}</div></div>
-  <div class="card">${hd('Restaurer une sauvegarde')}<p class="mut">Les données de la sauvegarde s'ajoutent à vos données actuelles. Un relevé présent des deux côtés est remplacé par celui de la sauvegarde.</p>
+  <div class="card">${hd('Restaurer une sauvegarde')}<p class="mut">Toutes les données de la sauvegarde s'ajoutent à vos données actuelles. Un relevé présent des deux côtés est remplacé par celui de la sauvegarde.</p>
   <div class="row"><input type="file" id="bkfile2" accept=".enc,.json"><input type="password" id="bkpw" placeholder="Mot de passe de la sauvegarde"><button data-act="merge">Ajouter la sauvegarde</button></div></div>
   <div class="card">${hd('Règles apprises')}<p class="mut">${Object.keys(S.rules).length} commerçants mémorisés.</p><div class="row" style="margin-bottom:6px"><button data-act="rulesexp">Exporter la liste (Excel)</button></div>
   <div class="row"><button data-act="forget">Oublier les règles apprises</button></div></div>`;
@@ -2406,16 +2436,11 @@ document.addEventListener('click',async e=>{
     try{
       const r=await decryptBlob(await f.text(),pw),B=r.state;
       if((B.v||1)<8) migrateState(B);
-      const ids=new Set((B.tx||[]).map(t=>t.stmt));
-      S.tx=S.tx.filter(t=>!ids.has(t.stmt)).concat(B.tx||[]);
-      S.rules=Object.assign({},S.rules,B.rules||{});
-      if(B.retrait) S.retrait=true;
-      S.comments=Object.assign({},S.comments||{},B.comments||{});
-      S.manual=Object.assign({},S.manual||{},B.manual||{});S.patrimoine=Object.assign({},S.patrimoine||{},B.patrimoine||{});S.soldes=Object.assign({},S.soldes||{},B.soldes||{});
-      if(B.children) S.children=B.children;
-      S.lineSpan=Object.assign({},B.lineSpan||{},S.lineSpan||{});adoptOrphans();
-      await save();
-      report=`<div class="okb">Sauvegarde ajoutée : ${(B.tx||[]).length} opérations.</div>`;appView();
+      const old=stored(),S1=S;S=mergeState(JSON.parse(JSON.stringify(S)),B);adoptOrphans();
+      const bl=await save();
+      if(stored()!==bl){S=S1;try{localStorage.setItem(LS,old);}catch(e){}UNDO.pop();lastJ=coreJ();undoBtn();return alert2('Enregistrement impossible : la mémoire du navigateur est pleine. Vos données actuelles sont inchangées et la sauvegarde n\'a pas été ajoutée.');}
+      const nb=(n,x)=>n+' '+x+(n>1?'s':'');
+      report=`<div class="okb">Sauvegarde ajoutée : ${[nb((B.tx||[]).length,'opération'),nb(((B.proj||{}).scen||[]).length,'scénario'),nb(((B.pat||{}).assets||[]).length+((B.pat||{}).debts||[]).length,'ligne')+' de patrimoine',nb(Object.keys(B.budgets||{}).length,'budget'),nb(Object.keys(B.comments||{}).length,'note')].join(', ')}.</div>`;appView();
     }catch(err){alert2('Sauvegarde illisible ou mot de passe incorrect.');}
     return;
   }
