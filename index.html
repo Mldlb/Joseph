@@ -61,13 +61,17 @@ mark{background:var(--warnbg);color:var(--warn);border-bottom:1px solid var(--wa
 .act .pg{flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 button.kon{outline:2px solid var(--acc);font-weight:600}
 input.mi{width:64px;text-align:right;padding:2px 4px;border-radius:6px}
-.pc{--s:45%}
-button.pc{background:hsl(var(--h) var(--s) var(--tint-l));border-color:hsl(var(--h) var(--s) var(--bd-l));color:hsl(var(--h) 40% var(--tx-l))}
-button.pc:hover{border-color:hsl(var(--h) var(--s) var(--bar-l))}
-.tx.pr{border-left:5px solid hsl(var(--h) var(--s) var(--bar-l));background:hsl(var(--h) var(--s) var(--tint2-l));padding-left:10px}
-tr.pc td{background:hsl(var(--h) var(--s) var(--tint-l))}
-tr.pc.s td{background:hsl(var(--h) var(--s) var(--tint2-l))}
-tr.pc td:first-child{border-left:4px solid hsl(var(--h) var(--s) var(--bar-l))}
+button.pc{background:var(--c);border-color:var(--c);color:var(--ct)}
+button.pc:hover{filter:brightness(1.12);border-color:var(--c)}
+.tx.pr{border-left:5px solid var(--c);padding-left:10px}
+tr.pc td:first-child{border-left:5px solid var(--c)}
+tr.p.pc td:first-child::before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:7px;vertical-align:-1px}
+.act .px{flex:1 1 100%;display:grid;grid-template-columns:repeat(var(--n,16),minmax(0,1fr));gap:4px}
+.act .px button{padding:0 2px;height:30px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;border-radius:6px}
+.act .py{flex:1 1 100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.act .py button{padding:4px;min-height:30px;font-size:12.5px;border-radius:6px;white-space:normal;line-height:1.2}
+@media(max-width:1000px){.act .px{grid-template-columns:repeat(8,minmax(0,1fr))}.act .py{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.act .px{grid-template-columns:repeat(4,minmax(0,1fr))}.act .px button{height:36px}.act .py{grid-template-columns:repeat(2,minmax(0,1fr))}.act .py button{min-height:36px}}
 
 /* Style Encre : traits fins, texte clair sur fond sombre */
 h1{font-weight:300;letter-spacing:.02em}
@@ -139,8 +143,6 @@ body.light{font-family:"Segoe UI",system-ui,Roboto,sans-serif}
 body.light h1{font-weight:600}
 body.light .card,body.light button,body.light select,body.light input[type=text],body.light input[type=password]{border-radius:6px}
 body.light button.pri{background:var(--acc);color:#fff}
-body.light .pc{--s:30%}
-body.light tr.pc td,body.light tr.pc.s td{background:transparent}
 body.light tr.p td{border-top:1px solid var(--line)}
 body.light tbody tr:nth-child(even) td{background:#fafaf8}
 body.light tr.rc td{background:var(--accbg)!important}
@@ -158,6 +160,7 @@ body.dark tr.p td{border-top:1px solid #4a5f8c}
 /* v28 : colonnes figées opaques */
 .tblw td:first-child,.tblw th:first-child{background-color:var(--card)!important}
 .tblw tr.rc td:first-child,.tblw tr.r td:first-child{background-color:var(--accbg)!important}
+body table tr.gc td,body .tblw tr.gc td:first-child{background:var(--gc)!important;color:#fff!important;padding:5px 10px}
 .tblw .tot{position:sticky;right:0;z-index:1;background-color:var(--card)!important;border-left:2px solid var(--line)}
 .tblw tr.rc .tot,.tblw tr.r .tot{background-color:var(--accbg)!important}
 .tblw th.tot{z-index:3}
@@ -264,6 +267,22 @@ function cardInfo(s){
   const dg=(m[1]||'').replace(/\D/g,''),nm=(m[2]||'').replace(/\b\d[\d.,\/ ]*/g,' ').replace(/\b(TITULAIRE|PORTEUR|AU NOM DE|DEBIT|CREDIT|DIFFERE|IMMEDIAT|EUROS?|MONTANT|TOTAL|VISA|MASTERCARD|PREMIER|GOLD|MONSIEUR|MADAME|MADEMOISELLE|MLLE|MME|MR|M\.?)(?=[\s:]|$)/gi,' ').replace(/[^\p{L}'\- ]/gu,' ').replace(/\s+/g,' ').trim();
   return dg||nm?{n:dg.slice(-4),t:nm}:null;
 }
+function cardLine(s){
+  s=String(s||'').trim();if(!s||/\bLE \d{2}\/\d{2}\b/.test(s)||/SOUS TOTAL|^TOTAUX|PAGE \d/i.test(s)) return null;
+  let m=s.match(/\bCARTE\s+(?:BANCAIRE\s+|BLEUE\s+|VISA\s+|MASTERCARD\s+|CB\s+)*N.*$/i);if(m){const c=cardInfo(m[0].replace(/^CARTE\s+(?:(?:BANCAIRE|BLEUE|VISA|MASTERCARD|CB)\s+)*/i,'CARTE '));if(c&&!c.t){const b=s.slice(0,m.index).trim(),d=cardInfo('CARTE N '+b);if(d&&d.t)c.t=d.t;}return c;}
+  m=s.match(/(?:TITULAIRE|PORTEUR)[^:]*:?\s*(.+)$/i)||s.match(/^((?:M\.?|MR|MME|MLLE|MONSIEUR|MADAME|MADEMOISELLE)\s+\p{L}[\p{L}'\- ]+?)(?:\s+[\d.,\s]+)?$/iu);
+  if(m){const c=cardInfo('CARTE N '+m[1]);return c&&c.t?c:null;}
+  m=s.match(/^CARTE\b.*?([\dX*]{4,}.*)$/i);return m?cardInfo('CARTE N '+m[1]):null;
+}
+const MASK_OK=new Set('CARTE CARTES N NO NUMERO PAIEMENT PAIEMENTS PAR SOUS TOTAL TOTAUX TITULAIRE PORTEUR M MR MME MLLE MONSIEUR MADAME DEBIT CREDIT DIFFERE IMMEDIAT LE DU AU DE VISA CB BANCAIRE RELEVE MONTANT EUROS EUR X FACTURES ACHATS'.split(' '));
+function maskLine(s){return String(s).replace(/\d/g,'9').replace(/\p{L}+/gu,w=>MASK_OK.has(w.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))?w:'A'.repeat(w.length));}
+function cardDiag(pages){
+  const o=new Set();let on=false;
+  for(const pg of pages)for(const L of groupLines(pg.items)){const f=L.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
+    if(/PAIEMENTS PAR CARTE/i.test(f)) on=true;else if(/MONTANT COMPTABILISE/i.test(f)) on=false;
+    if(o.size<14&&(/\bCARTE|\bCB\b|TITULAIRE|PORTEUR/i.test(f)||(on&&!/\bLE \d{2}\/\d{2}\b/.test(f)))) o.add(maskLine(f).slice(0,110));}
+  return [...o];
+}
 function parseStatement(pages){
   const out={stmt:null,tx:[],checks:{},totals:{},ancien:0,releveCB:0};
   let mode='pre',cur=null,hdr=null,card=null;
@@ -282,7 +301,8 @@ function parseStatement(pages){
         const m=full.match(/du (\d{2})\.(\d{2})\.(\d{4}) au (\d{2})\.(\d{2})\.(\d{4})/);
         if(m){const n=full.match(/N°\s*(\d+)/);out.stmt={id:m[3]+m[2]+m[1]+'-'+m[6]+m[5]+m[4],start:`${m[3]}-${m[2]}-${m[1]}`,end:`${m[6]}-${m[5]}-${m[4]}`,endY:+m[6],endM:+m[5],n:n?n[1]:''};}
       }
-      if(/PAIEMENTS PAR CARTE/i.test(full)){pushCur();mode='card';continue;}
+      if(/PAIEMENTS PAR CARTE/i.test(full)){pushCur();mode='card';const q=cardLine(full.replace(/^.*PAIEMENTS PAR CARTE\S*/i,''));if(q)card=q;continue;}
+      if(mode==='card'||/^CARTE\s+N/i.test(full)){const q=cardLine(full);if(q)card=q.n||!card||!card.n||card.t?q:{n:card.n,t:q.t};}
       if(/ECRITURES DE LA PERIODE/i.test(full)){if(mode==='pre')mode='main';continue;}
       if(/MONTANT COMPTABILISE/i.test(full)){pushCur();mode='end';continue;}
       if(mode==='pre'||mode==='end'||!hdr) continue;
@@ -322,7 +342,6 @@ function parseStatement(pages){
           if(/^LIBELLE:/i.test(text)&&cur.label.length<60) cur.label+=' - '+text.replace(/^LIBELLE:\s*/i,'');
         }
       }else if(mode==='card'){
-        if(/^CARTE N/i.test(full)) card=cardInfo(full);
         if(/^CARTE N|SOUS TOTAL|^CREDIT$/i.test(text)) continue;
         if(!amts.length) continue;
         const m=text.match(/\bLE (\d{2})\/(\d{2})\b/);
@@ -697,9 +716,11 @@ if(typeof module!=='undefined') module.exports={parseXlsxBytes,buildImport,parse
 
 <script id="ui">
 const EDITION='user';const ADMIN_PUB={"kty":"EC","crv":"P-256","x":"cBVa_TvNUxqy9birO9bkUj6lsqaOBFPNp2ydeWErI4g","y":"X_jh6SNlPxYM8sRQVJBwgbK1EcysvtLgp1L7SD1eSJw"};
-const APP_VERSION=46;
-const APP_URL="";
+const APP_VERSION=48;
+const APP_URL="https://github.com/Mldlb/Joseph/";
 const NEWS=[
+ {v:48,d:'01/01/2027',items:['Nouvelles couleurs, les mêmes partout : tons froids pour les charges fixes, tons chauds pour les dépenses variables.','À vérifier : boutons pleins sur une seule ligne, toujours à la même place. Le nom complet s\'affiche au passage de la souris.','Demande de prolongation par WhatsApp. La réponse est un lien : un clic et l\'accès est prolongé, sans code à recopier.','Paiements par carte : recherche du titulaire améliorée. S\'il n\'est pas trouvé, la forme des lignes du relevé s\'affiche, lettres et chiffres masqués.']},
+ {v:47,d:'01/01/2027',items:['« Mettre à jour l\'application » : depuis un fichier enregistré sur l\'appareil, le bouton ouvre directement l\'adresse web de Joseph.','Administration : l\'adresse web est demandée avant de créer la version utilisateur.']},
  {v:46,d:'31/12/2026',items:['Bouton « Mettre à jour l\'application » dans la version utilisateur, en haut de page et sur l\'écran d\'accueil. Il cherche la dernière version en ligne et l\'installe. Vos données ne sont pas envoyées et restent sur votre appareil.']},
  {v:45,d:'31/12/2026',items:['Patrimoine : bouton « Modifier » sur chaque compte (nom et type) et sur chaque emprunt (nom et fin). Flèches ▲ ▼ pour choisir l\'ordre.','Comparer des crédits : « Ajouter à mes Projets » demande maintenant le scénario (existant ou nouveau) et le mois de début, puis ajoute la mensualité comme une ligne de dépense.']},
  {v:44,d:'30/12/2026',items:['Projets à venir : pour un revenu ou une dépense qui existe déjà, choisissez la ligne du tableau et tapez le nouveau montant (0 = arrêt). Il remplace l\'ancien, même si les montants passés étaient variables : l\'écart est calculé mois par mois. Vos changements déjà saisis restent comptés comme avant.','Patrimoine : « Voir le détail du calcul » devient « Masquer le détail du calcul » quand le détail est affiché.','Export Excel de la projection : ne se bloque plus avec une période de 10, 20 ou 30 ans (les 24 prochains mois sont exportés).']},
@@ -1010,8 +1031,13 @@ function posteOptions(sel){
 }
 function childOptions(sel){return '<option value="">Quel enfant ?</option>'+S.children.map((c,i)=>`<option value="${i}"${sel===i?' selected':''}>${esc(c)}</option>`).join('');}
 
-const HUE={nc:220,interne:200,impots:15,equip:310,epargne:155,afixe:190,rev:135,maison:28,enfants:265,prel:205,dons:52,transp:175,conso:85,sante:0,carb:330,loisirs:235,retrait:0,exc:295};
-const pstyle=id=>` style="--h:${HUE[id]||0}${id==='retrait'?';--s:8%':''}"`;
+const COL={rev:'#3E9B2F',maison:'#1F4E9E',impots:'#5B6B7F',enfants:'#7B3FC4',prel:'#0E7F9E',dons:'#8C9BE8',afixe:'#A9B4C2',conso:'#E98300',sante:'#D03030',transp:'#8A5A2B',loisirs:'#E3BC0A',retrait:'#C9B79C',exc:'#C2187F',equip:'#E88AB8',epargne:'#0B7A6B',interne:'#6E6E6E',nc:'#878787'};
+const COL_G={Revenus:'#2F7A22','Charges fixes':'#1F4E9E','Dépenses variables':'#A85400',Exceptionnel:'#A01468','Épargne':'#0B7A6B'};
+const SHORT={impots:'Impôts',prel:'Abonnem.',afixe:'Autre fixe',conso:'Courant',transp:'Transport',exc:'Except.',equip:'Équipem.',interne:'Virement',retrait:'Retrait'};
+const hsl2hex=(h,s,l)=>{const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');};return '#'+f(0)+f(8)+f(4);};
+const colOf=id=>{if(COL[id]) return COL[id];const p=((S&&S.custom||{}).postes||[]).find(x=>x.id===id);return p?hsl2hex(+p.h||0,.5,.38):'#878787';};
+const inkOf=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return 1.05/(.2126*c[0]+.7152*c[1]+.0722*c[2]+.05)>=4.3?'#fff':'#1b1b1b';};
+const pstyle=id=>` style="--c:${colOf(id)};--ct:${inkOf(colOf(id))}"`;
 function actionsFor(t){
   const id=esc(t.id),B=(act,label,x,pid)=>`<button class="chip${pid?' pc':''}" data-act="${act}" data-id="${id}"${pid?pstyle(pid):''}${x||''}>${esc(label)}</button>`;
   const kids=(p,s)=>{const ks=kpick[t.id]||[];return '<span class="mut">Quel enfant ? (plusieurs possible)</span>'+S.children.map((c,i)=>`<button class="chip pc${ks.includes(i)?' kon':''}" data-act="ktog" data-id="${id}" data-i="${i}"${pstyle(p)}>${ks.includes(i)?'✓ ':''}${esc(c)}</button>`).join('')+B('kok','Valider',` data-poste="${p}" data-sub="${esc(s)}"`)+(ks.length>1?`<span class="mut">${ks.length} enfants : ${f2(t.amount/ks.length)} € chacun</span>`:'');};
@@ -1024,7 +1050,7 @@ function actionsFor(t){
   if(pk&&pk.poste&&pk.sub) return kids(pk.poste,pk.sub)+B('pb','Retour');
   if(pk&&pk.poste){
     const P=POSTES.find(x=>x.id===pk.poste);
-    return '<span class="mut" style="flex:1 1 100%">'+esc(P.name)+' : quelle ligne ?</span><div class="pg">'+P.subs.filter(s=>s!=='Salaires (commun)'&&s!=='Non classé'&&lineOnYm(P.id,s,t.ym)).map(s=>B('ps',dispSub(s),` data-poste="${P.id}" data-sub="${esc(s)}"`,P.id)).join('')+B('pb','Retour')+'</div>';
+    return '<span class="mut" style="flex:1 1 100%">'+esc(P.name)+' : quelle ligne ?</span><div class="py">'+P.subs.filter(s=>s!=='Salaires (commun)'&&s!=='Non classé'&&lineOnYm(P.id,s,t.ym)).map(s=>B('ps',dispSub(s),` data-poste="${P.id}" data-sub="${esc(s)}"`,P.id)).join('')+B('pb','Retour')+'</div>';
   }
   const chips=(t.options||[]).map(o=>B('chip',o.poste==='rev'?labelOf(o.poste,o.sub):o.label,` data-poste="${o.poste}" data-sub="${esc(o.sub)}"`,o.poste)).join('');
   let extra='';
@@ -1032,8 +1058,10 @@ function actionsFor(t){
   else if(t.status==='todo'&&!(t.options||[]).length){
     extra=similarOpts(t).map(k=>{const [p,s]=k.split('|');return B('chip',labelOf(p,s),` data-poste="${p}" data-sub="${esc(s)}"`,p);}).join('');
   }
-  const posts=POSTES.filter(p=>(!p.optional||S.retrait)&&p.id!=='nc').map(p=>B('pp',p.name,` data-poste="${p.id}"`,p.id)).join('')+(S.retrait?'':B('pp','Créer une ligne Retrait',' data-poste="retrait"','retrait'));
-  return (chips||extra?'<div class="prop"><span class="mut">Proposé :</span>'+extra+chips+'</div><span class="mut" style="flex:1 1 100%">ou choisir :</span>':'')+'<div class="pg">'+posts+B('ncl','Laisser non classé')+'</div>';
+  if(!S.retrait&&(t.hint==='retrait'||/RETRAIT/.test(norm(t.detail||t.label||'')))) extra+=B('pp','Créer une ligne Retrait',' data-poste="retrait"','retrait');
+  const ps=POSTES.filter(p=>(!p.optional||S.retrait)&&p.id!=='nc'),all=ps.filter(p=>!p.custom).concat(ps.filter(p=>p.custom));
+  const posts=all.map(p=>B('pp',SHORT[p.id]||p.name,` data-poste="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}"`,p.id)).join(''),nb=all.length+1;
+  return (chips||extra?'<div class="prop"><span class="mut">Proposé :</span>'+extra+chips+'</div>':'')+`<div class="px" style="--n:${nb>18?Math.ceil(nb/2):nb}">`+posts+B('ncl','Non classé',' title="Laisser non classé"')+'</div>';
 }
 const SIM_SKIP=new Set(['PRLV','SEPA','VIREMENT','CARTE','PAIEMENT','LIBELLE','FRANCE','PARIS','INST','DATE','MANDAT','REFERENCE','ECHEANCE']);
 const simWords=x=>norm(x).replace(/[^A-Z ]/g,' ').split(/\s+/).filter(w=>w.length>3&&!SIM_SKIP.has(w));
@@ -1068,7 +1096,7 @@ function applyCustom(){
   const C=(S&&S.custom)||{};
   POSTES.length=0;BASE_POSTES.forEach(p=>POSTES.push(JSON.parse(JSON.stringify(p))));
   for(const k in MANUAL) if(!(k in BASE_MANUAL)) delete MANUAL[k];
-  (C.postes||[]).forEach(p=>{const ix=POSTES.map(x=>x.grp).lastIndexOf(p.grp);POSTES.splice(ix+1,0,{id:p.id,name:p.name,grp:p.grp,subs:[],custom:true});if(HUE[p.id]==null)HUE[p.id]=p.h;});
+  (C.postes||[]).forEach(p=>{const ix=POSTES.map(x=>x.grp).lastIndexOf(p.grp);POSTES.splice(ix+1,0,{id:p.id,name:p.name,grp:p.grp,subs:[],custom:true});});
   (C.subs||[]).forEach(x=>{const P=POSTES.find(q=>q.id===x.poste);if(!P||P.subs.includes(x.name)) return;
     const ai=P.subs.findIndex(v=>/^Autre/.test(v));if(ai>=0&&!P.custom)P.subs.splice(ai,0,x.name);else P.subs.push(x.name);
     if(x.manual)MANUAL['c:'+x.poste+'|'+x.name]=[x.poste,x.name];});
@@ -1288,7 +1316,7 @@ function tableView(){
   const recap=`<tbody class="recap"><tr class="rc"><td>Solde début de mois</td>${deb.map(tcell).join('')}<td></td><td></td></tr>${rc('Revenus du mois',rev,'G:rev')}${rc('Dépenses du mois',dep,'G:dep',true)}${rc('Épargne du mois',epa.map(v=>-v),'G:epa')}
   ${unc.some(v=>Math.abs(v)>0.5)?rc('Opérations à classer',unc,'U:',true):''}<tr class="rc"><td>Solde fin de mois${noteBtn('Tableau annuel','Trésorerie')}</td>${tre.map(tcell).join('')}<td></td><td></td></tr></tbody>`;
   const head='<tr><th>'+exSel+' - '+(exSel+1)+'</th>'+MOIS.map((m,i)=>`<th>${m} ${String(i<4?exSel:exSel+1).slice(2)}</th>`).join('')+'<th>Total</th><th>%</th></tr>';
-  const gr=(t)=>`<tr class="g"><td colspan="15">${t}</td></tr>`;
+  const gr=(t)=>`<tr class="g gc" style="--gc:${COL_G[t]||'#5E5E5E'}"><td colspan="15">${t}</td></tr>`;
   return `<div class="card${full?' full':''}"><div class="row" style="margin-bottom:8px">${accList().length>1?`<b>Compte</b><select data-act="acsel"><option value="all">Tous les comptes</option>${accList().map(a=>`<option value="${esc(a)}"${a===acctSel?' selected':''}>${esc(accName(a))}</option>`).join('')}</select>`:''}<b>Exercice</b><select data-act="exsel">${exs.map(e=>`<option value="${e}"${e===exSel?' selected':''}>${e} - ${e+1}</option>`).join('')}</select><button class="${collapsed?'':'pri'}" data-act="tbl" data-m="all">Toutes les lignes</button><button class="${collapsed?'pri':''}" data-act="tbl" data-m="tot">Totaux des postes</button><button data-act="addline">+ Ajouter une ligne</button><button data-act="delline">− Supprimer une ligne</button><button data-act="spanopen">⏱ Durée d'une ligne</button><button data-act="${full?'fulloff':'fullon'}">${full?'Fermer la pleine page':'Pleine page'}</button><span class="mut hint">Téléphone : tournez-le en paysage.</span>${noteBtn('Tableau annuel','Tableau général')}<span class="mut">Septembre à août, en €. Dépenses en négatif. Les achats par carte comptent le mois du relevé. Cliquez sur un montant pour voir le détail des opérations.</span></div>
   <div class="tblw main"><table class="tbla"><thead>${head}</thead>
   ${recap}
@@ -1687,7 +1715,7 @@ function synthView(){
   const C=(t,b)=>`<div class="card"><div class="row" style="justify-content:space-between"><b>${t}</b>${noteBtn('Synthèse',t)}</div>${b}</div>`;
   const alerts=al.length||nUnc?al.map(x=>`<p class="warn">⚠ ${esc(x)}</p>`).join('')+(nUnc?`<p class="mut">${nUnc} opération${nUnc>1?'s':''} à classer : les chiffres du mois peuvent être incomplets.</p>`:''):'<p class="okb">Aucune alerte.</p>';
   const bud=POSTES.filter(p=>EXPG.includes(p.grp)&&!NOLINE.includes(p.id)&&(!p.optional||S.retrait)).map(p=>{const sp=-pm[p.id],b=B[p.id]||0,pc=b?Math.min(100,sp/b*100):0,over=b&&sp>b;
-    return `<tr><td><span class="pc" style="--h:${HUE[p.id]||0};display:inline-block;width:10px;height:10px;background:hsl(var(--h) 45% 55%);margin-right:6px"></span>${esc(p.name)}</td><td class="amt">${f0(sp)||'0'}</td><td><input type="text" inputmode="decimal" class="mi" data-act="bud" data-p="${p.id}" value="${b?b:''}" placeholder="—"></td><td>${b?`<div class="bar"><i class="${over?'over':''}" style="width:${pc}%"></i></div>`:''}</td><td class="amt ${over?'neg':''}">${b?f0(b-sp)||'0':''}</td><td class="amt mut">${f0(-(pa[p.id]||0))}</td></tr>`;}).join('');
+    return `<tr><td><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${colOf(p.id)};margin-right:6px"></span>${esc(p.name)}</td><td class="amt">${f0(sp)||'0'}</td><td><input type="text" inputmode="decimal" class="mi" data-act="bud" data-p="${p.id}" value="${b?b:''}" placeholder="—"></td><td>${b?`<div class="bar"><i class="${over?'over':''}" style="width:${pc}%"></i></div>`:''}</td><td class="amt ${over?'neg':''}">${b?f0(b-sp)||'0':''}</td><td class="amt mut">${f0(-(pa[p.id]||0))}</td></tr>`;}).join('');
   const up=upcoming(31),cr=cashRisk(),rec=recurring().filter(r=>r.kind==='debit');
   const upH=up.length?`<table><tr><th>Date</th><th>Libellé</th><th>Montant €</th></tr>${up.map(u=>`<tr><td>${u.date.toLocaleDateString('fr-FR')}</td><td style="white-space:normal">${esc(u.label)}</td><td class="amt ${u.kind==='debit'?'neg':'pos'}">${u.kind==='debit'?'-':'+'}${f2(u.amount)}</td></tr>`).join('')}</table>`:'<p class="mut">Aucun prélèvement régulier détecté pour les 31 prochains jours.</p>';
   const crH=cr?`<p class="${cr.min<0?'warn':'mut'}">Dernier solde connu : ${f0(cr.start.v)} € au ${cr.start.end.split('-').reverse().join('/')}. Avec ces opérations, le solde le plus bas serait d'environ <b>${f0(cr.min)||0} €</b>.</p>`:'<p class="mut">Importez un relevé PDF pour estimer le risque de découvert.</p>';
@@ -1702,7 +1730,7 @@ function synthView(){
   else{const N=+gm,ld=lastDataYm();M=[...Array(N).keys()].map(i=>addM(ld,i-N+1));Mp=M.map(m=>addM(m,-N));lbl=N+' derniers mois';lblP=N+' mois précédents';}
   const smE=postesFor(M),smP=postesFor(Mp);
   const T=(sm,id)=>-(sm[id]||0),ep=POSTES.filter(p=>EXPG.includes(p.grp)&&!NOLINE.includes(p.id)),totE=ep.reduce((a,p)=>a+T(smE,p.id),0),mxp=Math.max(1,...ep.map(p=>T(smE,p.id)));
-  const rep=ep.filter(p=>T(smE,p.id)>0.5).sort((a,b)=>T(smE,b.id)-T(smE,a.id)).map(p=>`<div class="row" style="flex-wrap:nowrap;gap:8px;margin:3px 0"><span style="width:180px;flex:none">${esc(p.name)}</span><div style="flex:1;height:12px;background:var(--grey)"><div style="height:100%;width:${T(smE,p.id)/mxp*100}%;background:hsl(${HUE[p.id]||0} 45% 55%)"></div></div><span class="amt" style="width:120px;flex:none">${f0(T(smE,p.id))} € · ${totE?Math.round(T(smE,p.id)/totE*100):0} %</span></div>`).join('');
+  const rep=ep.filter(p=>T(smE,p.id)>0.5).sort((a,b)=>T(smE,b.id)-T(smE,a.id)).map(p=>`<div class="row" style="flex-wrap:nowrap;gap:8px;margin:3px 0"><span style="width:180px;flex:none">${esc(p.name)}</span><div style="flex:1;height:12px;background:var(--grey)"><div style="height:100%;width:${T(smE,p.id)/mxp*100}%;background:${colOf(p.id)}"></div></div><span class="amt" style="width:120px;flex:none">${f0(T(smE,p.id))} € · ${totE?Math.round(T(smE,p.id)/totE*100):0} %</span></div>`).join('');
   const cmp=ep.filter(p=>T(smE,p.id)>0.5||T(smP,p.id)>0.5).map(p=>{const a=T(smE,p.id),b=T(smP,p.id),d=b?Math.round((a-b)/b*100):null;return `<tr><td>${esc(p.name)}</td><td class="amt">${f0(a)||0}</td><td class="amt">${f0(b)||0}</td><td class="amt ${d>10?'neg':d<-10?'pos':''}">${d==null?'—':(d>0?'+':'')+d+' %'}</td></tr>`;}).join('');
   return `<div class="card"><div class="row"><b>Mois</b><select data-act="synm">${months.map(m=>`<option value="${m}"${m===synM?' selected':''}>${MN[+m.slice(5,7)-1]} ${m.slice(0,4)}</option>`).join('')}</select><button data-act="report">Rapport du mois (imprimer ou PDF)</button>${noteBtn('Synthèse','Choix du mois')}</div></div>`
   +C('Alertes',alerts)
@@ -1879,7 +1907,7 @@ function helpView(){
   <li><b>Paramètres</b> : affichage (clair ou sombre contrasté), comptes, prénoms, mot de passe et code de secours, sauvegarde, relevés reçus, lignes supprimées, commerçants mémorisés (export Excel), dossier des relevés.</li>
   <li><b>Amélioration</b> : vos notes et suggestions pour améliorer l'application${EDITION==='user'?', à envoyer à l\'administrateur':''}.</li>
   ${EDITION==='admin'?'<li><b>Administration</b> : votre e-mail, la version utilisateur à distribuer, les codes d\'activation, la liste des utilisateurs, les notes reçues.</li>':''}</ul>`)
-  +(EDITION==='user'?P('Version prototype',`<p>${esc(PROTO_TXT)}</p><p><b>Ouverture</b> : « Je crée mon compte » la première fois (nom donné, code, nom de connexion, mot de passe), puis « J'ai déjà un compte ». Chaque compte a ses propres données.</p><p><b>Fin d'accès</b> : la date est rappelée 30 jours avant. Paramètres, partie « Mon accès » : demandez une prolongation, puis collez le nouveau code reçu. Après la date de fin, vous pouvez toujours consulter vos données, faire une sauvegarde et exporter en Excel.</p><p><b>Notes</b> : écrivez vos remarques avec les boutons « Note », puis onglet « Amélioration » > « Envoyer à l'administrateur ». Seul le texte des notes part.</p>`):P('Version administrateur',`<p>Vous distribuez une version utilisateur depuis l'onglet Administration. Chaque utilisateur l'active avec un code à son nom, valable 1 mois, 6 mois, 1 an ou jusqu'à la date choisie. Le bouton « Transmettre » prépare le message avec le nom et le code. Pour prolonger : nouveau code au même nom, puis « Transmettre ». Ses données restent chiffrées sur son appareil : vous n'y avez pas accès. Ses notes vous arrivent par e-mail ; collez-les dans Administration pour les ranger.</p>`))
+  +(EDITION==='user'?P('Version prototype',`<p>${esc(PROTO_TXT)}</p><p><b>Ouverture</b> : « Je crée mon compte » la première fois (nom donné, code, nom de connexion, mot de passe), puis « J'ai déjà un compte ». Chaque compte a ses propres données.</p><p><b>Fin d'accès</b> : la date est rappelée 30 jours avant. Paramètres, partie « Mon accès » : demandez une prolongation, puis ouvrez le lien reçu (ou collez le nouveau code). Après la date de fin, vous pouvez toujours consulter vos données, faire une sauvegarde et exporter en Excel.</p><p><b>Notes</b> : écrivez vos remarques avec les boutons « Note », puis onglet « Amélioration » > « Envoyer à l'administrateur ». Seul le texte des notes part.</p>`):P('Version administrateur',`<p>Vous distribuez une version utilisateur depuis l'onglet Administration. Chaque utilisateur l'active avec un code à son nom, valable 1 mois, 6 mois, 1 an ou jusqu'à la date choisie. Le bouton « Transmettre » prépare le message avec le nom et le code. Pour prolonger : nouveau code au même nom, puis « Transmettre ». Ses données restent chiffrées sur son appareil : vous n'y avez pas accès. Ses notes vous arrivent par e-mail ; collez-les dans Administration pour les ranger.</p>`))
   +P('Comment s\'en servir',`<ol><li><b>Découvrir</b> : sur l'écran d'ouverture, « Découvrir avec un compte de démonstration » montre une famille fictive.</li><li><b>Importer</b> : « Choisir un relevé PDF », « Lire mon dossier » (dossier choisi dans Paramètres) ou « Importer mon Excel ». Les dépenses en espèces : bouton « + Espèces ».</li><li><b>Vérifier</b> : onglet « À vérifier ». Choisissez le poste puis la ligne. Flèches et Entrée au clavier.</li><li><b>Lire</b> : onglets « Tableau annuel » et « Synthèse ».</li><li><b>Exporter</b> : bouton « Exporter ma gestion en Excel » en haut de l'écran. Choisissez les exercices et la projection à venir.</li><li><b>Sauvegarder</b> : Paramètres, « Enregistrer la sauvegarde sous… ». À faire avant chaque nouvelle version.</li></ol><p class="mut">Raccourcis : Ctrl+F pour chercher, Ctrl+Z ou le bouton « ↶ Annuler » pour revenir en arrière, Échap pour fermer une fenêtre.</p>`)
   +P('Relevés des autres banques',`<p>Pour un relevé qui n'est pas LCL, l'application cherche sur chaque page les titres « Débit » et « Crédit ». Un montant sous « Débit » est une dépense, sous « Crédit » une entrée. Les en-têtes, pieds de page et lignes « report » ou « total » sont ignorés : le changement de page ne gêne pas.</p><p>Le libellé est pris sur la ligne de la date et sur la ligne du dessus. Sans titres Débit / Crédit, un montant négatif est compté comme une dépense.</p><p class="mut">Contrôle à l'import : solde de départ + crédits − débits doit donner le solde final. Sinon, un message vous demande de vérifier.</p>`)
   +P('Règles de tri',`<p>Pour chaque opération, l'application applique ces règles dans l'ordre. La première qui convient décide.</p><ol>
@@ -1914,12 +1942,12 @@ function adminView(){
   const A=S.admin||{},C=(t,b)=>`<div class="card"><div class="row" style="justify-content:space-between"><b>${t}</b>${noteBtn('Administration',t)}</div>${b}</div>`;
   if(!A.priv) return C('Administration',`<p>Pour donner l'application à d'autres personnes, créez d'abord votre clé de signature. Elle sert à créer les codes d'activation. Elle reste chiffrée dans vos données.</p><button class="pri" data-act="admkey">Créer ma clé de signature</button>`);
   const notes=(A.notes||[]).map((x,i)=>({x,i})).sort((a,b)=>(a.x.done-b.x.done)||(a.x.date<b.x.date?1:-1));
-  return C('1. Votre adresse e-mail',`<p class="mut">Les utilisateurs vous envoient leurs notes à cette adresse. Elle est incluse dans chaque code d'activation.</p><div class="row"><input type="text" id="adm-mail" value="${esc(A.mail||'')}" placeholder="vous@exemple.fr" size="30"><button data-act="admmail">Enregistrer</button></div>`)
+  return C('1. Votre adresse e-mail et votre WhatsApp',`<p class="mut">Les utilisateurs vous envoient leurs notes par e-mail et leurs demandes de prolongation par WhatsApp. Les deux sont inclus dans chaque code d'activation, pas dans la page publique. Un numéro changé ou ajouté ne sert que pour les nouveaux codes.</p><div class="row"><input type="text" id="adm-mail" value="${esc(A.mail||'')}" placeholder="vous@exemple.fr" size="30"><input type="text" inputmode="tel" id="adm-tel" value="${esc(A.tel||'')}" placeholder="WhatsApp (ex. 06 12 34 56 78)" size="26"><button data-act="admmail">Enregistrer</button></div>`)
   +C('2. Version utilisateur',`<div class="row" style="margin-bottom:8px"><label>Adresse web de l'application <input type="text" id="adm-url" value="${esc(A.url||'')}" placeholder="https://….github.io/joseph/" size="36"></label><button data-act="admurl">Enregistrer</button></div><p class="mut">Cette adresse est mise dans la VU et dans le message « Transmettre ». Enregistrez-la avant de créer la VU.</p><p class="mut">Empreinte de votre clé : <b>${A.fp||'—'}</b>. Elle s'affiche aussi sur l'écran d'activation de la version utilisateur : si elle diffère, retéléchargez la version utilisateur.</p><p class="mut">Fichier à donner aux utilisateurs. Téléchargez-le après avoir créé votre clé. Il contient votre clé publique (pas la clé secrète) : il n'accepte que vos codes. Il affiche le bandeau « prototype » et n'a pas d'onglet Administration. Version distribuée : ${APP_VERSION}. Les codes déjà donnés restent valables.</p><button class="pri" data-act="admuser">Enregistrer la VU sous…</button>`)
-  +C('3. Codes d\'activation',`<p class="mut">Un code par personne, valable jusqu'à la date choisie.</p><div class="row"><input type="text" id="adm-name" placeholder="Nom de l'utilisateur" size="22"><input type="text" id="adm-umail" placeholder="Son e-mail (facultatif)" size="26"></div><div class="row" style="margin-top:6px"><span class="mut">Durée :</span><button data-act="admdur" data-m="1">1 mois</button><button data-act="admdur" data-m="6">6 mois</button><button data-act="admdur" data-m="12">1 an</button><label class="mut">jusqu'au <input type="date" id="adm-end"></label><button class="pri" data-act="admcode">Créer le code</button></div>
-   ${admMsg?`<p class="warn">${esc(admMsg)}</p>`:''}${admLast?`<div class="okb" style="margin-top:10px"><b>Code créé pour ${esc(admWho)}.</b> Copiez-le et envoyez-le à l'utilisateur. Il apparaît aussi dans « 4. Utilisateurs ».</div><p style="word-break:break-all;font-family:monospace;font-size:12px;background:var(--grey);padding:8px">${esc(admLast)}</p><div class="row"><button class="pri" data-act="admsend" data-i="${admLastI}">Transmettre</button><button data-act="admcopy">Copier le code</button></div>`:''}
+  +C('3. Codes d\'activation',`<p class="mut">Un code par personne, valable jusqu'à la date choisie.</p><div class="row"><input type="text" id="adm-name" placeholder="Nom de l'utilisateur" size="22"><input type="text" id="adm-umail" placeholder="Son e-mail (facultatif)" size="26"><input type="text" inputmode="tel" id="adm-utel" placeholder="Son WhatsApp (facultatif)" size="22"></div><div class="row" style="margin-top:6px"><span class="mut">Durée :</span><button data-act="admdur" data-m="1">1 mois</button><button data-act="admdur" data-m="6">6 mois</button><button data-act="admdur" data-m="12">1 an</button><label class="mut">jusqu'au <input type="date" id="adm-end"></label><button class="pri" data-act="admcode">Créer le code</button></div>
+   ${admMsg?`<p class="warn">${esc(admMsg)}</p>`:''}${admLast?`<div class="okb" style="margin-top:10px"><b>Code créé pour ${esc(admWho)}.</b> Copiez-le et envoyez-le à l'utilisateur. Il apparaît aussi dans « 4. Utilisateurs ».</div><p style="word-break:break-all;font-family:monospace;font-size:12px;background:var(--grey);padding:8px">${esc(admLast)}</p><div class="row"><button class="pri" data-act="admwa" data-i="${admLastI}">Envoyer par WhatsApp</button><button data-act="admsend" data-i="${admLastI}">Transmettre par e-mail</button><button data-act="admcopy">Copier le code</button></div>`:''}
    <p class="mut">Limite : un expert qui modifie le fichier peut contourner le contrôle. C'est une protection dissuasive.</p>`)
-  +C('4. Utilisateurs',(A.codes||[]).length?`<div class="tblw" style="max-height:360px;overflow:auto"><table><tr><th>Utilisateur</th><th>Code créé le</th><th>Valable jusqu'au</th><th>Statut</th><th>Code</th></tr>${A.codes.map((c,i)=>({c,i})).sort((a,b)=>a.c.n.localeCompare(b.c.n)).map(({c,i})=>{const ok=c.e>=new Date().toISOString().slice(0,10);return `<tr><td>${esc(c.n)}</td><td>${esc((c.d||'').split('-').reverse().join('/'))}</td><td>${esc(c.e.split('-').reverse().join('/'))}</td><td class="${ok?'pos':'neg'}">${ok?'actif':'expiré'}</td><td>${c.code?`<button data-act="admsend" data-i="${i}">Transmettre</button><button data-act="admcp" data-i="${i}">Copier</button>`:'<span class="mut">—</span>'}</td></tr>`;}).join('')}</table></div><p class="mut">Pour prolonger un utilisateur : créez-lui un nouveau code au même nom, puis « Transmettre ». Le message lui explique où le coller.</p>`:'<p class="mut">Aucun code créé.</p>')
+  +C('4. Utilisateurs',(A.codes||[]).length?`<div class="tblw" style="max-height:360px;overflow:auto"><table><tr><th>Utilisateur</th><th>Code créé le</th><th>Valable jusqu'au</th><th>Statut</th><th>Code</th></tr>${A.codes.map((c,i)=>({c,i})).sort((a,b)=>a.c.n.localeCompare(b.c.n)).map(({c,i})=>{const ok=c.e>=new Date().toISOString().slice(0,10);return `<tr><td>${esc(c.n)}</td><td>${esc((c.d||'').split('-').reverse().join('/'))}</td><td>${esc(c.e.split('-').reverse().join('/'))}</td><td class="${ok?'pos':'neg'}">${ok?'actif':'expiré'}</td><td>${c.code?`<button data-act="admwa" data-i="${i}">WhatsApp</button> <button data-act="admsend" data-i="${i}">E-mail</button> <button data-act="admcp" data-i="${i}">Copier</button> <button data-act="admext" data-i="${i}">Prolonger</button>`:'<span class="mut">—</span>'}</td></tr>`;}).join('')}</table></div><p class="mut">Pour prolonger un utilisateur : « Prolonger », choisissez la durée, « Créer le code », puis « Envoyer par WhatsApp ». Il ouvre le lien reçu et son accès est prolongé.</p>`:'<p class="mut">Aucun code créé.</p>')
   +C('5. Notes des utilisateurs',`<p class="mut">Collez ici le texte d'un ou plusieurs e-mails de notes reçus. Les lignes « #NOTE » sont reconnues.</p><textarea id="adm-paste" rows="5" style="width:100%"></textarea><div class="row" style="margin-top:6px"><button class="pri" data-act="admnotes">Ajouter les notes</button>${notes.length?'<button data-act="admcopyall">Copier les notes à traiter</button>':''}</div>
    ${notes.length?`<div class="tblw" style="max-height:420px;overflow:auto;margin-top:10px"><table><tr><th>Date</th><th>De</th><th>Note</th><th></th></tr>${notes.map(({x,i})=>`<tr style="${x.done?'opacity:.5':''}"><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.from)}</td><td style="white-space:normal;text-align:left">${esc(x.text)}</td><td><button data-act="admdone" data-i="${i}">${x.done?'À traiter':'Traité'}</button><button data-act="admdel" data-i="${i}">Supprimer</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Aucune note reçue.</p>'}`);
 }
@@ -1962,7 +1990,7 @@ function settingsView(){
   let th='light';try{th=localStorage.getItem('depenses_theme')||'light';}catch(e){}
   return xlPreviewHtml()+`<div class="card">${hd('Affichage')}<div class="row"><span class="mut">Thème :</span><button class="${th!=='dark'?'pri':''}" data-act="theme" data-v="light">Clair</button><button class="${th==='dark'?'pri':''}" data-act="theme" data-v="dark">Sombre contrasté</button></div></div>
   ${EDITION==='user'?`<div class="card">${hd('Version prototype')}<p class="mut">${esc(PROTO_TXT)}</p><p class="mut">Connecté : ${esc(S.displayName||(ACT||{}).n||'')}. Activée pour ${esc((ACT||{}).n||'')} jusqu'au ${esc(((ACT||{}).e||'').split('-').reverse().join('/'))}.</p></div>`:''}
-  ${EDITION==='user'&&!DEMO&&ACT?`<div class="card">${hd('Mon accès')}<p>Accès ${EXPIRED?'<b class="neg">terminé depuis le</b>':'valable jusqu\'au'} <b>${esc((ACT.e||'').split('-').reverse().join('/'))}</b>.</p><div class="row"><button data-act="askext">Demander une prolongation à l'administrateur</button></div><p class="mut" style="margin-top:10px">Vous avez reçu un nouveau code ? Collez-le ici :</p><div class="row"><input type="text" id="newcode" style="flex:1;min-width:240px" autocomplete="off"><button class="pri" data-act="newcode">Valider le code</button></div></div>`:''}
+  ${EDITION==='user'&&!DEMO&&ACT?`<div class="card">${hd('Mon accès')}<p>Accès ${EXPIRED?'<b class="neg">terminé depuis le</b>':'valable jusqu\'au'} <b>${esc((ACT.e||'').split('-').reverse().join('/'))}</b>.</p><div class="row"><button data-act="askext">Demander une prolongation à l'administrateur</button></div><p class="mut" style="margin-top:10px">Vous avez reçu un lien ? Ouvrez-le dans ce navigateur, c'est tout. Vous avez reçu un code ? Collez-le ici :</p><div class="row"><input type="text" id="newcode" style="flex:1;min-width:240px" autocomplete="off"><button class="pri" data-act="newcode">Valider le code</button></div></div>`:''}
   <div class="card">${hd('Mot de passe et code de secours')}<p class="mut">Code de secours : ${WRAP&&WRAP.r?'<span class="pos">actif</span>':'<span class="neg">aucun</span>'}. Le mot de passe actuel (ou le code de secours) est demandé pour chaque changement.</p>
   <div class="row"><input type="password" id="cpw" placeholder="Mot de passe actuel ou code"><input type="password" id="npw" data-act="npw" placeholder="Nouveau mot de passe"><input type="password" id="npw2" placeholder="Confirmer"></div><div id="pwm2" class="pwm"></div>
   <div class="row"><button class="pri" data-act="pwchg">Modifier le mot de passe</button><button data-act="codenew">${WRAP&&WRAP.r?'Remplacer le code de secours':'Créer le code de secours'}</button></div></div>
@@ -2039,8 +2067,10 @@ async function importPdf(file){
     const o=S.tx.find(x=>x!==t&&x.acct&&x.acct!==t.acct&&x.src!=='cash'&&x.kind!==t.kind&&Math.abs(x.amount-t.amount)<0.005&&x.poste!=='interne'&&Math.abs(new Date(x.date)-new Date(t.date))<=3*864e5);
     if(o){setTx(t,'interne','Virement entre mes comptes',null);setTx(o,'interne','Virement entre mes comptes',null);paired++;}}
   const auto=news.filter(t=>t.status==='ok').length;
+  const cds=news.filter(t=>t.src==='card'||/^(CB|CARTE|PAIEMENT (PAR )?C)/.test(norm(t.label))),ti=[...new Set(cds.map(cardLab).filter(Boolean))],ok=cds.some(t=>(cardOf(t)||{}).t||(S.cardNames||{})[cardK(cardOf(t)||{})]),dg=cds.length&&!ok?cardDiag(pages):[];
+  const ctxt=!cds.length?'':ok?`<div>Titulaire des cartes : ${esc(ti.join(', '))}.</div>`:`<div style="margin:8px 0"><b>Nom du titulaire non trouvé</b>${ti.length?` (carte ${esc(ti.join(', '))} : tapez le nom dans Paramètres, « Cartes bancaires »)`:''}.${dg.length?` Voici la forme des lignes « carte » de ce relevé. Lettres et chiffres sont masqués. Copiez ce texte et transmettez-le pour adapter la lecture.<textarea class="cdiag" readonly rows="${Math.min(8,dg.length+1)}" style="width:100%;margin-top:6px;font:12px monospace">${esc(dg.join('\n'))}</textarea><button data-act="cdcopy">Copier le texte masqué</button>`:' Ce relevé ne contient pas de ligne « carte » à lire.'}</div>`;
   await save();
-  return `<div><b>${esc(file.name)}</b> : ${news.length} opérations lues, ${auto} classées automatiquement, ${news.length-auto} à vérifier.</div>`+(paired?`<div>${paired} virement${paired>1?'s':''} entre vos comptes reconnu${paired>1?'s':''} et neutralisé${paired>1?'s':''}.</div>`:'')+check(r.checks.main,'compte')+check(r.checks.card,'cartes')+checkG(r);
+  return `<div><b>${esc(file.name)}</b> : ${news.length} opérations lues, ${auto} classées automatiquement, ${news.length-auto} à vérifier.</div>`+(paired?`<div>${paired} virement${paired>1?'s':''} entre vos comptes reconnu${paired>1?'s':''} et neutralisé${paired>1?'s':''}.</div>`:'')+ctxt+check(r.checks.main,'compte')+check(r.checks.card,'cartes')+checkG(r);
 }
 async function handleFiles(files){
   report='<div>Lecture en cours…</div>';appView();
@@ -2321,7 +2351,10 @@ document.addEventListener('click',async e=>{
   if(a==='theme'){try{localStorage.setItem('depenses_theme',b.dataset.v);}catch(e){}applyTheme();return appView();}
   if(a==='sendnotes') return sendNotes();
   if(EXPIRED&&['pick','xlpick','xlread','dirscan','dirpick','cash','caadd','reclass'].includes(a)) return alert2('Accès terminé : les imports sont bloqués. Demandez une prolongation à l\'administrateur. Consultation, sauvegarde et export Excel restent possibles.');
+  if(a==='cdcopy'){const x=b.parentNode.querySelector('.cdiag');const k=await copyText(x.value);b.textContent=k?'Texte copié':'Sélectionnez le texte et copiez-le';return;}
   if(a==='askext'){const fin=((ACT||{}).e||'').split('-').reverse().join('/'),body=`Bonjour,\n\nMon accès à Joseph ${EXPIRED?'a pris fin':'prend fin'} le ${fin}. Pouvez-vous le prolonger ?\n\nNom donné : ${(ACT||{}).n||''}\n\nMerci.`;
+    const wt=telN((ACT||{}).t);if(wt&&b.dataset.m!=='mail'){copyText(body);window.open('https://wa.me/'+wt+'?text='+encodeURIComponent(body),'_blank','noopener');
+      report='<div class="okb">WhatsApp s\'ouvre avec la demande. Appuyez sur « Envoyer ». Vous recevrez un lien : ouvrez-le dans ce même navigateur et votre accès sera prolongé. <button data-act="askext" data-m="mail">Envoyer plutôt par e-mail</button></div>';return appView();}
     copyText(body);location.href='mailto:'+(((ACT||{}).m)||'').replace(/[^\w@.+-]/g,'')+'?subject='+encodeURIComponent('Joseph : demande de prolongation')+'&body='+encodeURIComponent(body);
     report='<div class="okb">Votre messagerie s\'ouvre avec la demande. Cliquez sur « Envoyer ». Le texte est aussi copié.</div>';return appView();}
   if(a==='newcode'){const c=($('newcode').value||'').replace(/\s+/g,'');const o=await verifyCode(c);
@@ -2446,29 +2479,33 @@ document.addEventListener('click',async e=>{
   if(a==='patmv'){const [k,id]=b.dataset.k.split('|'),L=S.pat[k],i=L.findIndex(y=>y.id===id),j=i+(+b.dataset.d);if(i<0||j<0||j>=L.length) return;[L[i],L[j]]=[L[j],L[i]];await save();return appView();}
   if(a==='patdel'){const [k,id]=b.dataset.k.split('|');S.pat[k]=S.pat[k].filter(x=>x.id!==id);await save();return appView();}
   if(a==='admkey'){const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);S.admin=S.admin||{};S.admin.priv=await crypto.subtle.exportKey('jwk',kp.privateKey);S.admin.pub=await crypto.subtle.exportKey('jwk',kp.publicKey);S.admin.fp=await keyPrint(S.admin.pub);await save();report='<div class="okb">Clé de signature créée. Elle est chiffrée avec vos données. Faites une sauvegarde.</div>';return appView();}
-  if(a==='admmail'){S.admin=S.admin||{};S.admin.mail=$('adm-mail').value.trim();await save();report='<div class="okb">Adresse enregistrée.</div>';return appView();}
+  if(a==='admmail'){S.admin=S.admin||{};const tl=$('adm-tel')?$('adm-tel').value.trim():'';if(tl&&!telN(tl)) return alert2('Numéro WhatsApp non valable. Exemple : 06 12 34 56 78, ou +32… pour un autre pays.');S.admin.mail=$('adm-mail').value.trim();S.admin.tel=tl;await save();report='<div class="okb">Coordonnées enregistrées.</div>';return appView();}
   if(a==='admurl'){let u=$('adm-url').value.trim();if(u&&!/^https?:/i.test(u))u='https://'+u;if(u&&!/\/$|\.html$/i.test(u))u+='/';
     if(u&&!/^https:\/\/[\w-]+(\.[\w-]+)+(\/[\w.~-]+)*\/?$/.test(u)) return alert2('Adresse non valable. Copiez celle de GitHub : Settings, puis Pages.');
     S.admin=S.admin||{};S.admin.url=u;await save();report=`<div class="okb">${u?'Adresse enregistrée : '+esc(u):'Adresse retirée.'}</div>`;return appView();}
-  if(a==='admuser'){const web=S.admin.url||'',src=APP_SRC.replace("const APP_URL='';","const APP_URL="+JSON.stringify(web)+";").replace("const EDITION='admin';const ADMIN_PUB=null;","const EDITION='user';const ADMIN_PUB="+JSON.stringify({kty:S.admin.pub.kty,crv:S.admin.pub.crv,x:S.admin.pub.x,y:S.admin.pub.y})+";");
+  if(a==='admuser'){const ty=$('adm-url')?$('adm-url').value.trim():'';if(!S.admin.url||(ty&&ty.replace(/^https?:\/\//i,'').replace(/\/$/,'')!==S.admin.url.replace(/^https?:\/\//i,'').replace(/\/$/,''))) return alert2(ty?'Cliquez d\'abord sur « Enregistrer » à côté de l\'adresse web.':'Collez d\'abord l\'adresse web de Joseph, puis « Enregistrer ». Sans elle, le bouton « Mettre à jour l\'application » ne peut pas ouvrir la bonne page. Sur GitHub : Settings, puis Pages.');
+    const web=S.admin.url||'',src=APP_SRC.replace("const APP_URL='';","const APP_URL="+JSON.stringify(web)+";").replace("const EDITION='admin';const ADMIN_PUB=null;","const EDITION='user';const ADMIN_PUB="+JSON.stringify({kty:S.admin.pub.kty,crv:S.admin.pub.crv,x:S.admin.pub.x,y:S.admin.pub.y})+";");
     if(!src.includes("const EDITION='user';const ADMIN_PUB={")) return alert2('Création impossible : fichier modifié.');
     const r=await saveAsFile(web?'index.html':'Joseph utilisateur.html','text/html','.html','Joseph – version utilisateur',()=>src);if(!r) return;report=`<div class="okb">VU enregistrée${r==='dl'?' dans Téléchargements':' : '+esc(r)}. ${web?'Déposez-la sur GitHub sous le nom index.html.':'Envoyez-la avec le bouton « Transmettre » de chaque utilisateur.'}</div>`;return appView();}
   if(a==='admcode'){admMsg='';admLast='';admWho='';
-    try{const n=$('adm-name').value.trim(),e=$('adm-end').value,um=(($('adm-umail')||{}).value||'').trim(),mi=$('adm-mail')?$('adm-mail').value.trim():'';S.admin=S.admin||{};if(mi)S.admin.mail=mi;
+    try{const n=$('adm-name').value.trim(),e=$('adm-end').value,um=(($('adm-umail')||{}).value||'').trim(),mi=$('adm-mail')?$('adm-mail').value.trim():'';S.admin=S.admin||{};if(mi)S.admin.mail=mi;const tl=$('adm-tel')?$('adm-tel').value.trim():'',ut=(($('adm-utel')||{}).value||'').trim();if(tl&&telN(tl))S.admin.tel=tl;
       if(!n){admMsg='Tapez le nom de l\'utilisateur.';return appView();}
       if(!e){admMsg='Choisissez la date de fin de validité.';return appView();}
       if(!S.admin.mail){admMsg='Tapez d\'abord votre adresse e-mail (partie 1).';return appView();}
       if(!S.admin.priv){admMsg='Créez d\'abord votre clé de signature.';return appView();}
-      const key=await crypto.subtle.importKey('jwk',S.admin.priv,{name:'ECDSA',namedCurve:'P-256'},false,['sign']),pl=new TextEncoder().encode(JSON.stringify({n,e,m:S.admin.mail,d:new Date().toISOString().slice(0,10)}));
+      const key=await crypto.subtle.importKey('jwk',S.admin.priv,{name:'ECDSA',namedCurve:'P-256'},false,['sign']),pl=new TextEncoder().encode(JSON.stringify({n,e,m:S.admin.mail,d:new Date().toISOString().slice(0,10),...(telN(S.admin.tel)?{t:telN(S.admin.tel)}:{})}));
       const sg=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,pl)),code=b64u(pl)+'.'+b64u(sg);
-      S.admin.codes=S.admin.codes||[];S.admin.codes.push({n,e,d:new Date().toISOString().slice(0,10),code,mail:um});admLastI=S.admin.codes.length-1;admLast=code;admWho=n+' (valable jusqu\'au '+e.split('-').reverse().join('/')+')';await save();}
+      S.admin.codes=S.admin.codes||[];const old=S.admin.codes.filter(x=>norm(x.n).trim()===norm(n).trim()).pop()||{};S.admin.codes.push({n,e,d:new Date().toISOString().slice(0,10),code,mail:um||old.mail||'',tel:telN(ut)||old.tel||''});admLastI=S.admin.codes.length-1;admLast=code;admWho=n+' (valable jusqu\'au '+e.split('-').reverse().join('/')+')';await save();}
     catch(err){admMsg='Création impossible : '+(err&&err.message||err)+'. Recréez votre clé de signature si le problème continue.';}
     report='';return appView();}
   if(a==='admdur'){const d=new Date();d.setMonth(d.getMonth()+(+b.dataset.m));$('adm-end').value=d.toISOString().slice(0,10);return;}
-  if(a==='admsend'){const i=+b.dataset.i,c=(S.admin.codes||[])[i];if(!c) return;
+  if(a==='admext'){const c=S.admin.codes[+b.dataset.i],d=new Date();d.setMonth(d.getMonth()+6);$('adm-name').value=c.n;$('adm-umail').value=c.mail||'';$('adm-utel').value=c.tel||'';$('adm-end').value=d.toISOString().slice(0,10);window.scrollTo(0,$('adm-name').getBoundingClientRect().top+scrollY-document.querySelector('.hdr').offsetHeight-60);return;}
+  if(a==='admsend'||a==='admwa'){const i=+b.dataset.i,c=(S.admin.codes||[])[i];if(!c) return;
     const prev=S.admin.codes.some((x,j)=>j!==i&&norm(x.n).trim()===norm(c.n).trim()&&(x.d||'')<=(c.d||'')),fin=c.e.split('-').reverse().join('/');
-    const body=prev?`Bonjour ${c.n},\n\nVotre accès à Joseph est prolongé jusqu'au ${fin}.\n\nDans Joseph : onglet Paramètres, partie « Mon accès ». Collez ce nouveau code, puis cliquez sur « Valider le code » :\n\n${c.code}\n\nVos données sont conservées.\n\nCordialement`
+    const lk=S.admin.url&&c.code?S.admin.url+'#code='+c.code:'';
+    const body=lk?(prev?`Bonjour ${c.n},\n\nVotre accès à Joseph est prolongé jusqu'au ${fin}.\n\nOuvrez ce lien sur l'appareil et dans le navigateur où vous utilisez Joseph :\n\n${lk}\n\nC'est tout : connectez-vous ensuite comme d'habitude. Vos données sont conservées.`:`Bonjour ${c.n},\n\nJe vous invite à tester Joseph, une application pour gérer les dépenses du foyer. Votre accès est valable jusqu'au ${fin}.\n\nOuvrez ce lien avec Chrome ou Edge :\n\n${lk}\n\nVotre nom (${c.n}) et votre code sont déjà remplis. Choisissez seulement votre mot de passe.\n\nVos données restent chiffrées sur votre appareil, et personne d'autre n'y a accès.`):prev?`Bonjour ${c.n},\n\nVotre accès à Joseph est prolongé jusqu'au ${fin}.\n\nDans Joseph : onglet Paramètres, partie « Mon accès ». Collez ce nouveau code, puis cliquez sur « Valider le code » :\n\n${c.code}\n\nVos données sont conservées.\n\nCordialement`
       :`Bonjour ${c.n},\n\nVoici votre accès à Joseph, l'application de gestion du foyer. Il est valable jusqu'au ${fin}.\n\n${S.admin.url?`1. Ouvrez cette adresse avec Chrome ou Edge : ${S.admin.url}`:'1. Enregistrez le fichier joint « Joseph utilisateur.html » dans un dossier fixe (par exemple Documents > Joseph). Ouvrez-le avec Chrome ou Edge.'}\n2. Cliquez sur « Je crée mon compte ».\n3. Nom donné : ${c.n}\n4. Code d'activation :\n\n${c.code}\n\n5. Choisissez votre nom de connexion et votre mot de passe.\n\nVos données restent sur votre appareil, chiffrées. Je n'y ai pas accès.\n\nCordialement`;
+    if(a==='admwa'){copyText(body);window.open('https://wa.me/'+telN(c.tel)+'?text='+encodeURIComponent(body),'_blank','noopener');report=`<div class="okb">WhatsApp s'ouvre avec le message pour ${esc(c.n)}${telN(c.tel)?'':'. Choisissez le destinataire'}. Le texte est aussi copié.</div>`;return appView();}
     copyText(body);location.href='mailto:'+(c.mail||'').replace(/[^\w@.+-]/g,'')+'?subject='+encodeURIComponent(prev?'Joseph : prolongation de votre accès':'Joseph : votre accès')+'&body='+encodeURIComponent(body);
     report=`<div class="okb">Message pour ${esc(c.n)} ouvert dans votre messagerie${prev||S.admin.url?'':'. Joignez le fichier « Joseph utilisateur.html » avant d\'envoyer'}. Il est aussi copié, pour le coller ailleurs si besoin.</div>`;return appView();}
   if(a==='admcp'){const ok=await copyText(S.admin.codes[+b.dataset.i].code);report=ok?'<div class="okb">Code de '+esc(S.admin.codes[+b.dataset.i].n)+' copié.</div>':'<div class="warn">Copie impossible.</div>';return appView();}
@@ -2645,6 +2682,16 @@ if(EDITION==='user'){const st=document.createElement('style');st.textContent='[d
 if(EDITION==='user')document.getElementById('proto').innerHTML='<div class="proto">'+PROTO_TXT+'</div>';
 const b64u=u=>b64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),unb64u=s=>unb64(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));
 async function keyPrint(pub){try{if(!pub) return '';const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pub.x+pub.y)));return [...h.slice(0,4)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{4}/g).join('-');}catch(e){return '';}}
+const telN=x=>{let d=String(x||'').replace(/[^\d+]/g,'').replace(/^\+/,'').replace(/^00/,'');if(/^0\d{9}$/.test(d))d='33'+d.slice(1);d=d.replace(/\D/g,'');return d.length>=8&&d.length<=15&&d[0]!=='0'?d:'';};
+async function linkCode(c){
+  const o=await verifyCode(c);if(!o) return homeView('<p class="warn">Ce lien n\'est pas valable pour cette version de Joseph. Demandez-en un nouveau.</p>');
+  const fr=x=>String(x||'').split('-').reverse().join('/');if(isExp(o)) return homeView(`<p class="warn">Ce lien a pris fin le ${esc(fr(o.e))}. Demandez-en un nouveau.</p>`);
+  const A=await getAccs();let n=0,best='';
+  for(const h in A){const p=await verifyCode(A[h].code);if(!p||norm(p.n).trim()!==norm(o.n).trim()) continue;n++;if((p.e||'')<=o.e){A[h].code=c;best=o.e;}else best=p.e;}
+  if(n){setAccs(A);return userLoginView('',`<p class="okb">Votre accès est valable jusqu'au <b>${esc(fr(best))}</b>. Connectez-vous comme d'habitude.</p>`);}
+  await createView('','<p class="okb">Votre nom et votre code sont déjà remplis. Choisissez votre mot de passe.</p><p class="mut">Vous avez déjà un compte ? Ouvrez ce lien dans le navigateur et sur l\'appareil où vous utilisez Joseph.</p>');
+  $('cr-n').value=o.n;$('cr-c').value=c;$('pw').focus();
+}
 async function verifyCode(code){
   try{const [p,sg]=String(code||'').replace(/\s+/g,'').split('.');if(!p||!sg||!ADMIN_PUB) return null;
     const key=await crypto.subtle.importKey('jwk',ADMIN_PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
@@ -2665,20 +2712,21 @@ const updBtn=()=>EDITION==='user'?`<button class="note" data-act="majapp">Mettre
 const userHead=()=>`<div class="row" style="justify-content:space-between"><h1>${LOGO}Joseph <span class="mut" style="font-size:13px;font-weight:400">version ${APP_VERSION}</span></h1>${updBtn()}</div><p class="warn">${esc(PROTO_TXT)}</p>`;
 const updDlg=(ti,h,x)=>dlg(`<b>${ti}</b>${h}<div class="row" style="margin-top:12px">${x||''}<button data-act="dno">Fermer</button></div>`);
 async function majApp(){
-  if(!/^https?:$/.test(location.protocol)) return updDlg('Mettre à jour l\'application',APP_URL?`<p>Vous utilisez un fichier enregistré sur votre appareil. La dernière version est en ligne. À faire une seule fois :</p><ol style="margin:6px 0 0 18px;padding:0"><li>Ici : Paramètres, faites une sauvegarde chiffrée.</li><li>Ouvrez l'adresse ci-dessous.</li><li>Cliquez sur « Je crée mon compte » : même nom et même code d'activation.</li><li>Dans Paramètres, « Restaurer une sauvegarde » : choisissez le fichier.</li></ol><p>Ensuite, utilisez toujours cette adresse :<br><a href="${esc(APP_URL)}" target="_blank" rel="noopener">${esc(APP_URL)}</a></p><p class="mut">Gardez ce fichier tant que vous n'avez pas vérifié vos données en ligne.</p>`:'<p>Demandez l\'adresse web de Joseph à la personne qui vous a donné l\'application.</p>');
+  if(!/^https?:$/.test(location.protocol)&&APP_URL) window.open(APP_URL,'_blank','noopener');
+  if(!/^https?:$/.test(location.protocol)) return updDlg('Mettre à jour l\'application',APP_URL?`<p>La dernière version de Joseph s'ouvre dans un nouvel onglet. Vos données sont encore dans ce fichier. Pour les retrouver en ligne, à faire une seule fois :</p><ol style="margin:6px 0 0 18px;padding:0"><li>Ici : Paramètres, faites une sauvegarde chiffrée.</li><li>Dans le nouvel onglet, cliquez sur « Je crée mon compte » : même nom et même code d'activation.</li><li>Dans Paramètres, « Restaurer une sauvegarde » : choisissez le fichier.</li></ol><p>Ensuite, utilisez toujours cette adresse :<br><a href="${esc(APP_URL)}" target="_blank" rel="noopener">${esc(APP_URL)}</a><br><span class="mut">Si l'onglet ne s'est pas ouvert, cliquez sur l'adresse.</span></p><p class="mut">Gardez ce fichier tant que vous n'avez pas vérifié vos données en ligne.</p>`:'<p>Demandez l\'adresse web de Joseph à la personne qui vous a donné l\'application.</p>');
   updDlg('Mise à jour','<p>Recherche de la dernière version…</p>');
   let n=0;try{const r=await fetch(location.href.split('#')[0],{cache:'reload',credentials:'omit'});if(!r.ok) throw 0;const m=(await r.text()).match(/const EDITION='user';[\s\S]{0,400}?const APP_VERSION=(\d+);/);if(!m) throw 0;n=+m[1];}
   catch(e){return updDlg('Mise à jour impossible','<p>La dernière version n\'a pas pu être lue. Vérifiez votre connexion internet, puis réessayez. Vos données sont inchangées.</p>','<button class="pri" data-act="majapp">Réessayer</button>');}
   if(n<=APP_VERSION) return updDlg('Votre application est à jour',`<p>Version ${APP_VERSION}.</p>`);
   updDlg('Mise à jour',`<p>Installation de la version ${n}… Reconnectez-vous ensuite avec votre mot de passe.</p>`);setTimeout(()=>location.reload(),1200);
 }
-function homeView(){
-  $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}
+function homeView(top){
+  $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}${typeof top==='string'?top:''}
   <div style="display:grid;gap:10px;margin-top:14px"><button class="pri" data-act="ucreate" style="padding:14px">Je crée mon compte</button><button data-act="ulogin" style="padding:14px">J'ai déjà un compte, je me connecte</button><button data-act="demo" style="padding:14px">Découvrir avec un compte de démonstration</button></div></div>`;
 }
-async function createView(msg){
+async function createView(msg,top){
   const fp=await keyPrint(ADMIN_PUB);
-  $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}<p><b>Je crée mon compte</b></p>
+  $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}<p><b>Je crée mon compte</b></p>${top||''}
   <label class="mut">1. Le nom donné par l'administrateur</label><input type="text" id="cr-n" autocomplete="off">
   <label class="mut">2. Le code d'activation reçu</label><input type="text" id="cr-c" autocomplete="off">
   <label class="mut">3. Votre nom de connexion (gardez le nom donné ou changez-le)</label><input type="text" id="cr-l" autocomplete="off" placeholder="Vide = nom donné">
@@ -2688,8 +2736,8 @@ async function createView(msg){
   <p class="mut" style="margin-top:10px">Empreinte de cette version : ${fp||'—'} (identique à celle de l'administrateur).</p></div>`;
   const n=$('cr-n');if(n&&n.focus)n.focus();
 }
-function userLoginView(msg){
-  $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}<p><b>Je me connecte</b></p>
+function userLoginView(msg,top){
+  $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}<p><b>Je me connecte</b></p>${top||''}
   <label class="mut">Nom de connexion</label><input type="text" id="lg-n" autocomplete="username">
   <label class="mut">Mot de passe</label><input type="password" id="pw" autocomplete="current-password">
   <p class="mut">Mot de passe oublié ? Saisissez votre code de secours à la place.</p>${msg?`<p class="warn">${esc(msg)}</p>`:''}
@@ -2721,8 +2769,11 @@ async function userLogin(){
 async function start(){
   if(location.hash==='#demo'){try{history.replaceState(null,'',location.pathname);}catch(e){}return startDemo();}
   if(EDITION!=='user') return loginView();
-  await getAccs();ACT=null;S=null;KEY=null;homeView();
+  await getAccs();ACT=null;S=null;KEY=null;
+  const lc=(location.hash.match(/^#code=([\w.\-]+)$/)||[])[1];if(lc){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}return linkCode(lc);}
+  homeView();
 }
+if(EDITION==='user')window.addEventListener('hashchange',()=>{if(/^#code=/.test(location.hash))location.reload();});
 if(!window.crypto||!crypto.subtle){document.getElementById('app').innerHTML='<div class="card"><p class="warn">Ce navigateur ne permet pas le chiffrement. Ouvrez le fichier avec Chrome, Edge ou Firefox récents.</p></div>';}
 else start();
 if(typeof module!=='undefined') module.exports={buildXlsx,exSheet};
