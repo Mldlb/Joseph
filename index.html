@@ -87,6 +87,17 @@ th{color:var(--mut);font-weight:400}
 .wrap.wide{max-width:none}
 .hdr{position:sticky;top:0;z-index:35;background:var(--bg);padding-top:8px;margin-top:-8px}
 .hdr .top{margin-bottom:8px}
+@media(min-width:900px){.stk{position:sticky;top:var(--hh,150px);z-index:20;box-shadow:0 6px 10px -8px rgba(0,0,0,.45)}}
+.pt3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:12px}
+.pt3 button{text-align:left;padding:14px 16px;display:block;background:var(--card)!important;color:var(--fg)!important;white-space:normal}
+.pt3 button.on{border:2px solid var(--acc);padding:13px 15px;background:var(--accbg)!important}
+.pt3 .big,.pbig{display:block;font-size:26px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.pg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}
+.pbox{border:1px solid var(--line);border-radius:6px;padding:12px 14px}.pbox.on{border-color:var(--acc);background:var(--accbg)}
+.pfld{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 16px;margin-top:10px}
+.pfld label{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between}
+@media(min-width:641px){.pfld{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.pfld label{flex-direction:column;align-items:flex-start;justify-content:flex-start}}
+.patw table:not(.nw) td{white-space:normal}.patw td.amt{white-space:nowrap}.patw summary{cursor:pointer;color:var(--acc);padding:6px 0}
 .tblw.main{max-height:calc(100vh - 230px)!important}
 .card.full .tblw.main{max-height:calc(100vh - 80px)!important}
 #undo{position:fixed;right:16px;bottom:16px;z-index:45;background:var(--card);border:1px solid var(--warn);color:var(--warn);padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
@@ -115,6 +126,13 @@ td.clk:hover{outline:1px solid var(--acc);outline-offset:-1px}
  .sbar{flex-direction:column;align-items:stretch}
 }
 
+@media(max-width:640px){
+ .hdr{position:static}
+ .hdr .tabs{flex-wrap:nowrap;overflow-x:auto;background:var(--card)!important;z-index:36}
+ .hdr .tabs button{flex:0 0 auto;padding:15px 11px;white-space:nowrap;font-size:12px}
+ .patw table.nw th:first-child,.patw table.nw td:first-child{white-space:normal;width:104px;min-width:104px;max-width:104px}
+ .patw table.nw tr:last-child td{white-space:normal}.patw table.nw tr:last-child button{margin-top:4px}
+}
 /* Thème clair (par défaut) */
 body.light{color-scheme:light;--bg:#f7f7f5;--card:#fff;--fg:#1f2933;--mut:#66707c;--line:#e3e3de;--acc:#2f5d8a;--accbg:#eef3f8;--neg:#b3261e;--ok:#2e7d4f;--pos:#2e7d4f;--warn:#7a5b00;--warnbg:#fff4d6;--grey:#f3f3f0;--tint-l:97%;--tint2-l:99%;--bd-l:82%;--tx-l:28%;--bar-l:52%}
 body.light{font-family:"Segoe UI",system-ui,Roboto,sans-serif}
@@ -241,9 +259,14 @@ function groupLines(items){
   return lines;
 }
 
+function cardInfo(s){
+  const m=String(s).match(/^CARTE\s+N\s*(?:[°ºO.]|UMERO)?\s*:?\s*([\dX*•.]+(?:\s+[\dX*•.]+)*)?(.*)$/i);if(!m) return null;
+  const dg=(m[1]||'').replace(/\D/g,''),nm=(m[2]||'').replace(/\b\d[\d.,\/ ]*/g,' ').replace(/\b(TITULAIRE|PORTEUR|AU NOM DE|DEBIT|CREDIT|DIFFERE|IMMEDIAT|EUROS?|MONTANT|TOTAL|VISA|MASTERCARD|PREMIER|GOLD|MONSIEUR|MADAME|MADEMOISELLE|MLLE|MME|MR|M\.?)(?=[\s:]|$)/gi,' ').replace(/[^\p{L}'\- ]/gu,' ').replace(/\s+/g,' ').trim();
+  return dg||nm?{n:dg.slice(-4),t:nm}:null;
+}
 function parseStatement(pages){
   const out={stmt:null,tx:[],checks:{},totals:{},ancien:0,releveCB:0};
-  let mode='pre',cur=null,hdr=null;
+  let mode='pre',cur=null,hdr=null,card=null;
   const pushCur=()=>{if(cur){out.tx.push(cur);cur=null;}};
   const skipRe=/^(DATE LIBELLE|LIBELLE( VALEUR)?$)|Page \d+ ?\/ ?\d+|Cr[eé]dit Lyonnais|^RELEVE DE COMPTE|BANQUE ET ASSURANCE|ECRITURES DE LA PERIODE/i;
   for(const pg of pages){
@@ -299,11 +322,12 @@ function parseStatement(pages){
           if(/^LIBELLE:/i.test(text)&&cur.label.length<60) cur.label+=' - '+text.replace(/^LIBELLE:\s*/i,'');
         }
       }else if(mode==='card'){
+        if(/^CARTE N/i.test(full)) card=cardInfo(full);
         if(/^CARTE N|SOUS TOTAL|^CREDIT$/i.test(text)) continue;
         if(!amts.length) continue;
         const m=text.match(/\bLE (\d{2})\/(\d{2})\b/);
         for(const a of amts){
-          out.tx.push({src:'card',label:text.replace(/\s*\bLE \d{2}\/\d{2}\b/,''),detail:text,dd:m?m[1]+'.'+m[2]:null,kind:a.kind,amount:a.v});
+          out.tx.push({src:'card',card,label:text.replace(/\s*\bLE \d{2}\/\d{2}\b/,''),detail:text,dd:m?m[1]+'.'+m[2]:null,kind:a.kind,amount:a.v});
         }
       }
     }
@@ -319,7 +343,7 @@ function parseStatement(pages){
       date=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     }
     if(t.src==='main') ym=date.slice(0,7);
-    return {id:st.id+'#'+i,stmt:st.id,src:t.src,date,ym,label:t.label,detail:t.detail,kind:t.kind,amount:t.amount};
+    return {id:st.id+'#'+i,stmt:st.id,src:t.src,date,ym,label:t.label,detail:t.detail,kind:t.kind,amount:t.amount,...(t.card?{card:t.card}:{})};
   });
   const sum=(src,k)=>Math.round(out.tx.filter(t=>t.src===src&&t.kind===k).reduce((a,t)=>a+t.amount,0)*100)/100;
   const r=x=>Math.round(x*100)/100;
@@ -398,7 +422,7 @@ function parseGeneric(pages){
   const start=pd?pd.s:dates[0],end=pd?pd.e:(ls&&ls.date?iso(ls.date):dates[dates.length-1]);
   const id=start.replace(/-/g,'')+'-'+end.replace(/-/g,'')+(acct?'-'+acct:'');
   out.stmt={id,start,end,endY:+end.slice(0,4),endM:+end.slice(5,7),n:acct};
-  out.tx=out.tx.filter(t=>t.amount>0).map((t,i)=>{const date=iso(t.d);return {id:id+'#'+i,stmt:id,src:'main',date,ym:date.slice(0,7),label:t.label,detail:t.detail,kind:t.kind,amount:t.amount};});
+  out.tx=out.tx.filter(t=>t.amount>0).map((t,i)=>{const date=iso(t.d);return {id:id+'#'+i,stmt:id,src:'main',date,ym:date.slice(0,7),label:t.label,detail:t.detail,kind:t.kind,amount:t.amount,...(t.card?{card:t.card}:{})};});
   const r=x=>Math.round(x*100)/100,sum=k=>r(out.tx.filter(t=>t.kind===k).reduce((a,t)=>a+t.amount,0));
   out.deb=sum('debit');out.cred=sum('credit');
   if(ls){out.solde=ls.v;
@@ -673,8 +697,13 @@ if(typeof module!=='undefined') module.exports={parseXlsxBytes,buildImport,parse
 
 <script id="ui">
 const EDITION='user';const ADMIN_PUB={"kty":"EC","crv":"P-256","x":"cBVa_TvNUxqy9birO9bkUj6lsqaOBFPNp2ydeWErI4g","y":"X_jh6SNlPxYM8sRQVJBwgbK1EcysvtLgp1L7SD1eSJw"};
-const APP_VERSION=42;
+const APP_VERSION=46;
+const APP_URL="";
 const NEWS=[
+ {v:46,d:'31/12/2026',items:['Bouton « Mettre à jour l\'application » dans la version utilisateur, en haut de page et sur l\'écran d\'accueil. Il cherche la dernière version en ligne et l\'installe. Vos données ne sont pas envoyées et restent sur votre appareil.']},
+ {v:45,d:'31/12/2026',items:['Patrimoine : bouton « Modifier » sur chaque compte (nom et type) et sur chaque emprunt (nom et fin). Flèches ▲ ▼ pour choisir l\'ordre.','Comparer des crédits : « Ajouter à mes Projets » demande maintenant le scénario (existant ou nouveau) et le mois de début, puis ajoute la mensualité comme une ligne de dépense.']},
+ {v:44,d:'30/12/2026',items:['Projets à venir : pour un revenu ou une dépense qui existe déjà, choisissez la ligne du tableau et tapez le nouveau montant (0 = arrêt). Il remplace l\'ancien, même si les montants passés étaient variables : l\'écart est calculé mois par mois. Vos changements déjà saisis restent comptés comme avant.','Patrimoine : « Voir le détail du calcul » devient « Masquer le détail du calcul » quand le détail est affiché.','Export Excel de la projection : ne se bloque plus avec une période de 10, 20 ou 30 ans (les 24 prochains mois sont exportés).']},
+ {v:43,d:'30/12/2026',items:['Patrimoine : nouvelle présentation. Trois cases en haut (ce que je possède, ce que je peux emprunter, ce que je peux placer). Cliquez sur une case pour ouvrir sa partie. L\'onglet ne dépasse plus en largeur sur téléphone.','À vérifier : tri par montant. Sur ordinateur, la barre de tri reste fixe quand la page défile.','À vérifier : nom du titulaire pour les paiements par carte, quand le relevé l\'indique. Pour vos anciens relevés, choisissez de nouveau les PDF : votre classement est gardé. Noms modifiables dans Paramètres, « Cartes bancaires ».','Changer une attribution, « Choisir au cas par cas » : la liste ne remonte plus à chaque choix.','Projets à venir : bouton « Valider » pour terminer la modification d\'un scénario.']},
  {v:42,d:'28/12/2026',items:['Paramètres, « Ajouter la sauvegarde » : reprend maintenant toutes vos données. Avant, les scénarios, le patrimoine, les budgets, les lignes et postes ajoutés, les crédits comparés et les noms de comptes n\'étaient pas repris. Un contrôle vérifie l\'enregistrement et affiche le détail repris.']},
  {v:41,d:'28/12/2026',items:['Projets à venir : nouveaux types « Baisse ou arrêt d\'une dépense existante » (ex. fin du loyer) et « Baisse ou arrêt d\'un revenu existant » (ex. fin d\'une allocation). Choisissez la ligne du tableau, puis « Arrêter » (moyenne des 12 derniers mois reprise) ou « Réduire de ».']},
  {v:40,d:'28/12/2026',items:['Projets à venir : chaque dépense, revenu ou épargne d\'un scénario a une régularité : une fois, chaque mois, chaque trimestre, chaque semestre ou chaque année. Le montant saisi est celui de chaque échéance. Vos lignes déjà saisies restent « chaque mois » ou « une fois ».','Explication du signe moins clarifiée : tapez toujours le montant sans signe, sauf pour une baisse de revenu.']},
@@ -810,7 +839,7 @@ function mergeState(A,B){
   if(isNew){for(const k in B)if(!LOCAL.includes(k))A[k]=B[k];return A;}
   const ids=new Set((B.tx||[]).map(t=>t.stmt));
   A.tx=A.tx.filter(t=>!ids.has(t.stmt)).concat(B.tx||[]);
-  ['rules','comments','patrimoine','soldes','budgets','accNames'].forEach(k=>{A[k]=O({},A[k]||{},B[k]||{});});
+  ['rules','comments','patrimoine','soldes','budgets','accNames','cardNames'].forEach(k=>{A[k]=O({},A[k]||{},B[k]||{});});
   A.manual=A.manual||{};
   for(const e in B.manual||{}){const M=A.manual[e]=O({},A.manual[e]||{});for(const k in B.manual[e]){const v=B.manual[e][k],o=M[k];M[k]=Array.isArray(v)&&Array.isArray(o)?Array.from({length:Math.max(v.length,o.length)},(_,i)=>v[i]||o[i]||0):v;}}
   if(B.retrait)A.retrait=true;
@@ -1020,12 +1049,15 @@ function similarOpts(t){
 }
 function hl(x){x=String(x);const nq=norm(Q.q).trim();if(!nq) return esc(x);const n=norm(x);if(n.length!==x.length) return esc(x);let o='',i=0,j;while((j=n.indexOf(nq,i))>=0){o+=esc(x.slice(i,j))+'<mark>'+esc(x.slice(j,j+nq.length))+'</mark>';i=j+nq.length;}return o+esc(x.slice(i));}
 function amtHl(t){const v=f2(t.amount),q=Q.q.replace(/\s/g,'').replace('.',',');return q&&/\d/.test(q)&&v.replace(/\s/g,'').includes(q)?'<mark>'+v+'</mark>':v;}
+const cardK=c=>c.n||c.t;
+function cardOf(t){if(t.card) return t.card;const m=t.src!=='excel'&&t.src!=='cash'&&String(t.detail||t.label||'').match(/\b(?:CARTE|CB)\s*(?:N°?\s*)?[X*]+\s?(\d{4})\b/i);return m?{n:m[1],t:''}:null;}
+const cardLab=t=>{const c=cardOf(t);return c?((S.cardNames||{})[cardK(c)]||c.t||'n° …'+c.n):'';};
 function txRow(t){
   const tag=t.status==='ok'?'<span class="tag ok">classé</span>':t.status==='child'?'<span class="tag">choisir l\'enfant</span>':t.status==='ask'?'<span class="tag">à confirmer</span>':'<span class="tag">à classer</span>';
   const cur=t.poste?t.poste+'::'+t.sub:'';
   const chips=(t.options||[]).map(o=>`<button class="chip" data-act="chip" data-id="${esc(t.id)}" data-poste="${o.poste}" data-sub="${esc(o.sub)}">${esc(o.label)}</button>`).join('');
   return `<div data-tid="${esc(t.id)}" class="tx${t.poste&&t.status!=='todo'?' pr pc':''}"${t.poste&&t.status!=='todo'?pstyle(t.poste):''}><div class="mut">${esc(t.date.slice(8,10)+'/'+t.date.slice(5,7)+'/'+t.date.slice(2,4))}<br>${tag}</div>
-  <div><div>${hl(t.label)}</div><div class="mut">${esc(t.src==='card'?'Carte bancaire':t.src==='excel'?'Import Excel':t.src==='cash'?'Espèces':'Compte')}${t.hint==='retrait'?' · retrait espèces':''}</div></div>
+  <div><div>${hl(t.label)}</div><div class="mut">${esc((t.src==='card'?'Carte bancaire':t.src==='excel'?'Import Excel':t.src==='cash'?'Espèces':'Compte')+(cardLab(t)?(t.src==='card'?'':' · carte')+' · '+cardLab(t):''))}${t.hint==='retrait'?' · retrait espèces':''}</div></div>
   <div class="amt ${t.kind==='debit'?'neg':'pos'}">${t.kind==='debit'?'-':'+'}${amtHl(t)} €</div>
   <div class="act"${pick[t.id]&&pickH[t.id]?` style="min-height:${pickH[t.id]}px;align-content:flex-start"`:''}>${actionsFor(t)}</div></div>`;
 }
@@ -1136,12 +1168,14 @@ async function delApply(){
   else S.custom.hidden.push({poste:D.poste,name:D.sub});
   report=`<div class="okb">Ligne « ${esc(dispSub(D.sub))} » supprimée.</div>`;dl=null;$('dlgx').innerHTML='';applyCustom();await save();appView();
 }
+const hdrH=()=>{const h=document.querySelector('.hdr');if(h)document.documentElement.style.setProperty('--hh',(h.offsetHeight-1)+'px');};
+window.addEventListener('resize',hdrH);
 function appView(){
   applyCustom();
   const need=S.tx.filter(t=>t.status!=='ok').length;
   const body=tab==='review'?reviewView(need):tab==='table'?tableView():tab==='help'?helpView():tab==='proj'?projView():tab==='synth'?synthView():tab==='pat'?patView():tab==='admin'?adminView():tab==='amel'?amelView():settingsView();
   $('app').className='wrap wide';
-  $('app').innerHTML=`<div class="hdr"><div class="top"><h1>${LOGO}Joseph <button class="note" data-act="news" title="Voir les nouveautés">version ${APP_VERSION}</button></h1><span class="mut">${need?need+' opérations à valider':'Tout est validé'}</span>
+  $('app').innerHTML=`<div class="hdr"><div class="top"><h1>${LOGO}Joseph <button class="note" data-act="news" title="Voir les nouveautés">version ${APP_VERSION}</button> ${updBtn()}</h1><span class="mut">${need?need+' opérations à valider':'Tout est validé'}</span>
   <div class="row"><input type="file" id="pdfin" accept="application/pdf" multiple hidden>
   <input type="file" id="xlin" accept=".xlsx" multiple hidden>
   <button class="pri" data-act="pick">Choisir un relevé PDF</button>${S.dirName&&!DEMO?`<button class="pri" data-act="dirscan" title="Lire les nouveaux relevés du dossier « ${esc(S.dirName)} »">Lire mon dossier</button>`:''}<button class="pri" data-act="xlpick">Importer mon Excel</button><button data-act="cash">+ Espèces</button><button class="pri" data-act="xlmenu">Exporter ma gestion en Excel</button><button data-act="lock">Verrouiller</button></div></div>
@@ -1159,6 +1193,7 @@ function appView(){
   undoBtn();
   if(navMem&&tab==='review'){const m=navMem;navMem=null;setTimeout(()=>{const l=$('lst');if(!l) return;const all=[...l.querySelectorAll('.tx')];
     const tx=all.find(x=>x.dataset.tid===m.id)||all[Math.min(m.idx,all.length-1)];const bt=tx&&tx.querySelector('.act button');if(bt){bt.focus({preventScroll:true});bt.scrollIntoView({block:'nearest'});}},0);}
+  hdrH();const on=document.querySelector('.tabs button.on');if(on&&on.parentNode.scrollWidth>on.parentNode.clientWidth)on.parentNode.scrollLeft=on.offsetLeft-(on.parentNode.clientWidth-on.offsetWidth)/2;
 }
 function arrowNav(key){
   const l=$('lst');if(!l) return false;
@@ -1184,7 +1219,7 @@ function filt(){
     if(Q.f&&t.ym<Q.f) return false;
     if(Q.t&&t.ym>Q.t) return false;
     if(!nq) return true;
-    if(norm(t.label).includes(nq)||norm(t.detail||'').includes(nq)) return true;
+    if(norm(t.label).includes(nq)||norm(t.detail||'').includes(nq)||norm(cardLab(t)).includes(nq)) return true;
     return /\d/.test(aq)&&f2(t.amount).replace(/\s/g,'').includes(aq);
   });
 }
@@ -1195,13 +1230,14 @@ function listHtml(){
   const sr=searching();
   const alpha=S.sort==='alpha',freq=S.sort==='freq',byDate=(a,b)=>a.ym<b.ym?-1:a.ym>b.ym?1:a.date<b.date?-1:a.date>b.date?1:0;
   const vf=S.view||'todo';
-  const list=filt().filter(t=>vf==='all'||(vf==='ok'?t.status==='ok':t.status!=='ok')).sort(alpha?(a,b)=>{const x=norm(a.label),y=norm(b.label);return x<y?-1:x>y?1:byDate(a,b);}:byDate);
+  const list=filt().filter(t=>vf==='all'||(vf==='ok'?t.status==='ok':t.status!=='ok')).sort(alpha?(a,b)=>{const x=norm(a.label),y=norm(b.label);return x<y?-1:x>y?1:byDate(a,b);}:S.sort==='amt'?(a,b)=>a.amount-b.amount||byDate(a,b):byDate);
   if(!list.length) return sr?'<p class="mut">Aucun résultat.</p>':'<p class="mut">Rien à vérifier. Choisissez un relevé PDF pour commencer.</p>';
   const cnt={};list.forEach(t=>cnt[t.ym]=(cnt[t.ym]||0)+1);
   let h='',ex=null,ym=null;
   if(S.sortDir==='desc'&&!freq) list.reverse();
   if(freq){const gk=t=>keyOf(t.label)||norm(t.label),G={};list.forEach(t=>{const k=gk(t);(G[k]=G[k]||[]).push(t);});
     let n=0;Object.keys(G).sort((a,b)=>G[b].length-G[a].length||(a<b?-1:1)).forEach(k=>{if(n>=300) return;h+=`<div class="mosep" style="text-transform:none">${esc(k)} <span class="mut" style="font-weight:400">· ${G[k].length} opération${G[k].length>1?'s':''}${G[k].length>1&&(S.view||'todo')==='todo'?' · classer la première range tout le groupe':''}</span></div>`;G[k].sort(byDate).forEach(t=>{if(n++<300)h+=txRow(t);});});}
+  else if(S.sort==='amt') list.slice(0,300).forEach(t=>h+=txRow(t));
   else if(alpha){let l0=null;list.slice(0,300).forEach(t=>{const c=(norm(t.label).match(/[A-Z0-9]/)||['#'])[0];if(c!==l0){l0=c;h+=`<div class="mosep">${c}</div>`;}h+=txRow(t);});}
   else list.slice(0,300).forEach(t=>{
     const e=exOf(t.ym);
@@ -1215,10 +1251,9 @@ function listHtml(){
 function refreshList(){const need=S.tx.filter(t=>t.status!=='ok').length,l=$('lst'),c=$('cnt');if(l)l.innerHTML=listHtml();if(c)c.textContent=cntText(need);}
 function reviewView(need){
   const n=S.tx.filter(t=>t.status!=='ok'&&/RETRAIT/.test(norm(t.detail))).length,L=S.lastRetrait;
-  return `<div class="card"><div class="row" style="justify-content:space-between"><span id="cnt">${cntText(need)}</span>
-  <span class="row"><span class="mut">Trier :</span><button class="${S.sort==='alpha'||S.sort==='freq'?'':'pri'}" data-act="sort" data-m="date">par date</button><button class="${S.sort==='freq'?'pri':''}" data-act="sort" data-m="freq">par fréquence</button><button class="${S.sort==='alpha'?'pri':''}" data-act="sort" data-m="alpha">par ordre alphabétique</button><button data-act="sortdir" title="Changer le sens">${S.sortDir==='desc'?'↓ décroissant':'↑ croissant'}</button><span class="mut">Afficher :</span><button class="${(S.view||'todo')==='todo'?'pri':''}" data-act="view" data-m="todo">À classer</button><button class="${S.view==='ok'?'pri':''}" data-act="view" data-m="ok">Classées</button><button class="${S.view==='all'?'pri':''}" data-act="view" data-m="all">Toutes</button>${noteBtn('À vérifier','Liste des opérations')}</span></div>
-  <p class="mut" style="margin:6px 0 0">Clavier : flèches pour choisir, Entrée pour valider.</p>
-  <div class="row" style="margin-top:8px"><button data-act="reclass">Relancer le tri automatique</button>${n&&L?`<button data-act="allret">Classer les ${n} retraits en attente : ${esc(labelOf(L.poste,L.sub))}</button>`:''}</div></div>
+  return `<div class="card stk"><div class="row" style="justify-content:space-between"><span id="cnt">${cntText(need)}</span>
+  <span class="row"><span class="mut">Trier :</span><button class="${['alpha','freq','amt'].includes(S.sort)?'':'pri'}" data-act="sort" data-m="date">par date</button><button class="${S.sort==='freq'?'pri':''}" data-act="sort" data-m="freq">par fréquence</button><button class="${S.sort==='alpha'?'pri':''}" data-act="sort" data-m="alpha">par ordre alphabétique</button><button class="${S.sort==='amt'?'pri':''}" data-act="sort" data-m="amt">par montant</button><button data-act="sortdir" title="Changer le sens">${S.sortDir==='desc'?'↓ décroissant':'↑ croissant'}</button><span class="mut">Afficher :</span><button class="${(S.view||'todo')==='todo'?'pri':''}" data-act="view" data-m="todo">À classer</button><button class="${S.view==='ok'?'pri':''}" data-act="view" data-m="ok">Classées</button><button class="${S.view==='all'?'pri':''}" data-act="view" data-m="all">Toutes</button>${noteBtn('À vérifier','Liste des opérations')}</span></div></div>
+  <div class="row" style="margin:0 0 12px"><span class="mut">Clavier : flèches pour choisir, Entrée pour valider.</span><button data-act="reclass">Relancer le tri automatique</button>${n&&L?`<button data-act="allret">Classer les ${n} retraits en attente : ${esc(labelOf(L.poste,L.sub))}</button>`:''}</div>
   <div class="card" id="lst">${listHtml()}</div>`;
 }
 function tableView(){
@@ -1344,7 +1379,9 @@ const curYm=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const ymLab=ym=>MOIS[(+ym.slice(5,7)-9+12)%12]+' '+ym.slice(2,4);
 let wiz=null;
 const WZ=[
- {k:'rev',type:'rev',q:'Prévoyez-vous un nouveau revenu ou une variation de salaire ?',ex:'Nouveau salaire, prime, revenu locatif… Pour une baisse, mettez un signe moins devant le montant (ex. −300).',lab:'Libellé (ex. Hausse de salaire)',amt:'Montant par mois €',again:'Un autre revenu ?'},
+ {k:'rset',type:'rset',line:'r',q:'Un de vos revenus actuels va-t-il changer ?',ex:'Hausse, baisse ou arrêt d\'un salaire, d\'une allocation… Tapez le nouveau montant complet, pas la différence. 0 = arrêt.',lab:'Libellé (facultatif)',amt:'Nouveau montant €',again:'Un autre revenu qui change ?'},
+ {k:'dset',type:'dset',line:'d',q:'Une de vos dépenses actuelles va-t-elle changer ?',ex:'Loyer, électricité, assurance… Tapez le nouveau montant complet, pas la différence. 0 = arrêt.',lab:'Libellé (facultatif)',amt:'Nouveau montant €',again:'Une autre dépense qui change ?'},
+ {k:'rev',type:'rev',q:'Prévoyez-vous un nouveau revenu, en plus des actuels ?',ex:'Revenu locatif, nouvelle activité, allocation…',lab:'Libellé (ex. Loyer reçu)',amt:'Montant par mois €',again:'Un autre revenu ?'},
  {k:'fixe',type:'fixe',q:'Prévoyez-vous une nouvelle dépense fixe chaque mois ?',ex:'Emprunt (mensualité), scolarité, assurance, crèche…',lab:'Libellé (ex. Emprunt maison)',amt:'Montant par mois €',again:'Une autre dépense fixe ?',pre:['Emprunt','Scolarité','Assurance','Autre']},
  {k:'once',type:'once',q:'Prévoyez-vous une grosse dépense ponctuelle ?',ex:'Apport et frais de notaire pour une maison, voiture, travaux…',lab:'Libellé (ex. Apport maison)',amt:'Montant total €',again:'Une autre dépense ponctuelle ?',once:true},
  {k:'in',type:'in',q:'Prévoyez-vous une rentrée d\'argent ponctuelle ?',ex:'Vente, héritage, prime exceptionnelle…',lab:'Libellé',amt:'Montant total €',again:'Une autre rentrée ?',once:true},
@@ -1358,7 +1395,7 @@ function wizHtml(sc){
   if(!wiz.form) return `<div class="card">${head}<p style="font-size:16px">${wiz.added?esc(W.again):esc(W.q)}</p><p class="mut">${esc(W.ex)}${n?` · Déjà ${n} dans ce scénario.`:''}</p><div class="row"><button class="pri" data-act="wzyes">Oui</button><button data-act="wzno">Non, question suivante</button></div></div>`;
   return `<div class="card">${head}<p style="font-size:16px">${esc(W.q)}</p>
   ${W.pre?'<div class="row">'+W.pre.map(x=>`<button class="chip" data-act="wzpre" data-v="${esc(x)}">${esc(x)}</button>`).join('')+'</div>':''}
-  <div class="row" style="margin-top:8px"><input type="text" id="wz-lab" placeholder="${esc(W.lab)}" size="24" value="${esc(wiz.pre||'')}"><input type="text" id="wz-amt" inputmode="decimal" placeholder="${esc(W.amt)}" size="14">
+  <div class="row" style="margin-top:8px">${W.line?pjLineSel('wz-line','',W.line):''}<input type="text" id="wz-lab" placeholder="${esc(W.lab)}" size="24" value="${esc(wiz.pre||'')}"><input type="text" id="wz-amt" inputmode="decimal" placeholder="${esc(W.amt)}" size="14">
   <label class="mut">${W.once?'Mois':'À partir de'} <input type="month" id="wz-start" value="${nx}"></label>${W.once?'':'<label class="mut">Jusqu\'à <input type="month" id="wz-end"></label><span class="mut">(vide = sans fin)</span>'}</div>
   <div class="row" style="margin-top:8px"><button class="pri" data-act="wzadd">Ajouter</button><button data-act="wzno">Annuler, question suivante</button></div></div>`;
 }
@@ -1366,10 +1403,12 @@ const LOGO='<span class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="
 const PJ_FREQ={1:'Chaque mois',3:'Chaque trimestre',6:'Chaque semestre',12:'Chaque année',0:'Une fois'};
 const pjFreq=x=>x.type==='once'||x.type==='in'?0:(x.freq==null?1:+x.freq);
 const pjFreqSel=(attrs,v)=>`<select ${attrs}>${[1,3,6,12,0].map(k=>`<option value="${k}"${k===v?' selected':''}>${PJ_FREQ[k]}</option>`).join('')}</select>`;
-const PJ_TYPES={fixe:'Nouveau frais fixe (emprunt, scolarité, taxe…)',rev:'Variation de revenu (hausse ou baisse)',epa:'Épargne en plus',once:'Dépense ponctuelle (achat, apport, notaire…)',in:'Recette ponctuelle',dstop:'Baisse ou arrêt d\'une dépense existante (loyer…)',rstop:'Baisse ou arrêt d\'un revenu existant (allocation…)'};
+const PJ_TYPES={dset:'Dépense existante : nouveau montant (0 = arrêt)',rset:'Revenu existant : nouveau montant (0 = arrêt)',fixe:'Nouvelle dépense régulière (emprunt, scolarité, taxe…)',rev:'Nouveau revenu, en plus des actuels',epa:'Épargne en plus',once:'Dépense ponctuelle (achat, apport, notaire…)',in:'Recette ponctuelle',dstop:'Ancien type : baisse ou arrêt d\'une dépense',rstop:'Ancien type : baisse ou arrêt d\'un revenu'};
+const pjSet=x=>x.type==='dset'||x.type==='rset',pjIsLine=ty=>['dset','rset','dstop','rstop'].includes(ty);
+const pjTypeOpts=cur=>Object.keys(PJ_TYPES).filter(k=>k===cur||(k!=='dstop'&&k!=='rstop')).map(k=>`<option value="${k}"${k===cur?' selected':''}>${PJ_TYPES[k]}</option>`).join('');
 const pjPoste=x=>POSTES.find(p=>p.id===String(x.line||'').split('|')[0]);
-const pjGrp=x=>x.type==='fixe'?'fixe':x.type==='epa'?'epa':x.type==='rev'||x.type==='rstop'?'rev':x.type==='dstop'?((pjPoste(x)||{}).grp||'fixe'):'exc';
-const pjVal=x=>{const a=+x.amount||0;return x.type==='rev'?a:x.type==='in'||x.type==='dstop'?Math.abs(a):-Math.abs(a);};
+const pjGrp=x=>x.type==='fixe'?'fixe':x.type==='epa'?'epa':x.type==='rev'||x.type==='rstop'||x.type==='rset'?'rev':x.type==='dstop'||x.type==='dset'?((pjPoste(x)||{}).grp||'fixe'):'exc';
+const pjVal=x=>{const a=+x.amount||0;return x.type==='rev'?a:x.type==='in'||x.type==='dstop'||x.type==='rset'?Math.abs(a):-Math.abs(a);};
 const pjLineLab=k=>{k=String(k||'');const i=k.indexOf('|'),p=POSTES.find(q=>q.id===k.slice(0,i));return (p?p.name:k.slice(0,i))+' › '+k.slice(i+1);};
 function pjLines(){
   const cy=curYm(),ms=[];for(let i=12;i>=1;i--)ms.push(addM(cy,-i));
@@ -1381,8 +1420,8 @@ function pjLines(){
     if(p.grp==='rev'){if(avg>0.5)out.r.push({k,lab:pjLineLab(k),avg});}else if(avg<-0.5)out.d.push({k,lab:pjLineLab(k),avg:-avg});}
   out.d.sort((a,b)=>a.lab.localeCompare(b.lab));out.r.sort((a,b)=>a.lab.localeCompare(b.lab));return out;
 }
-const pjLineSel=(id,cur)=>{const L=pjLines(),o=a=>a.map(x=>`<option value="${esc(x.k)}"${x.k===cur?' selected':''}>${esc(x.lab)} (${f0(x.avg)} €/mois)</option>`).join('');
-  return `<select id="${id}"><option value="">Choisir la ligne du tableau…</option><optgroup label="Dépenses">${o(L.d)}</optgroup><optgroup label="Revenus">${o(L.r)}</optgroup></select>`;};
+const pjLineSel=(id,cur,only)=>{const L=pjLines(),o=a=>a.map(x=>`<option value="${esc(x.k)}"${x.k===cur?' selected':''}>${esc(x.lab)} (${f0(x.avg)} €/mois)</option>`).join('');
+  return `<select id="${id}"><option value="">Choisir la ligne du tableau…</option>${cur&&!L.d.concat(L.r).some(x=>x.k===cur)?`<option value="${esc(cur)}" selected>${esc(pjLineLab(cur))}</option>`:''}${only==='r'?'':`<optgroup label="Dépenses">${o(L.d)}</optgroup>`}${only==='d'?'':`<optgroup label="Revenus">${o(L.r)}</optgroup>`}</select>`;};
 function projState(){
   S.proj=S.proj||{};const P=S.proj;
   if(!P.scen||!P.scen.length){P.scen=[{id:'s1',name:'Mon scénario',items:[]}];P.sel='s1';}
@@ -1404,10 +1443,16 @@ function projCalc(sc,months,P,agg){
   const avg={};G.forEach(g=>avg[g]=last12.length?last12.reduce((a,k)=>a+agg[k][g],0)/last12.length:0);
   const bal={};for(const id in (S.soldes||{})){const o=S.soldes[id],ym=o.end.slice(0,7);if(!bal[ym]||o.end>=bal[ym].end)bal[ym]={end:o.end,v:o.v};}
   const balKeys=Object.keys(bal).sort(),lastBal=balKeys.length?balKeys[balKeys.length-1]:null;
+  const smC={},lineAt=(k,m)=>{const e=exOf(m),sm=smC[e]||(smC[e]=computeTable(S.tx,e,S.children,S.manual));return (sm[k]||[])[ymI(m)]||0;};
+  const lineBase=(x,m)=>{const g=pjGrp(x);if(g==='exc'&&!P.exc) return 0;const b=addM(m,-12);return agg[b]?lineAt(x.line,b):last12.length?last12.reduce((a,k)=>a+lineAt(x.line,k),0)/last12.length:0;};
+  items.sort((a,b)=>pjSet(a)-pjSet(b)||(pjSet(a)&&a.start!==b.start?(a.start<b.start?-1:1):0));
+  const due=(x,m)=>{const ef=pjFreq(x);return ef===0?m===x.start:!(ef>1&&((+m.slice(0,4)*12+ +m.slice(5))-(+x.start.slice(0,4)*12+ +x.start.slice(5)))%ef);};
   const monthVal=m=>{
     if(m<cy&&agg[m]) return {real:true,g:Object.assign({},agg[m]),it:[]};
     const b=agg[addM(m,-12)]||avg,g={};G.forEach(k=>g[k]=b[k]||0);if(!P.exc)g.exc=0;if(P.noEpa)g.epa=0;
-    const it=[];for(const x of items){if(m<x.start||(P.noEpa&&x.type==='epa')) continue;const ef=pjFreq(x);if(ef===0){if(m!==x.start) continue;}else{if(x.end&&m>x.end) continue;if(ef>1&&((+m.slice(0,4)*12+ +m.slice(5))-(+x.start.slice(0,4)*12+ +x.start.slice(5)))%ef) continue;}
+    const it=[],now={};for(const x of items){if(m<x.start||(P.noEpa&&pjGrp(x)==='epa')) continue;
+      if(pjSet(x)){if(!x.line||(pjFreq(x)===0?m!==x.start:x.end&&m>x.end)) continue;const old=x.line in now?now[x.line]:lineBase(x,m),nw=due(x,m)?pjVal(x):0,v=nw-old;now[x.line]=nw;g[pjGrp(x)]+=v;it.push({id:x.id,v});continue;}
+      const ef=pjFreq(x);if(ef===0){if(m!==x.start) continue;}else{if(x.end&&m>x.end) continue;if(ef>1&&((+m.slice(0,4)*12+ +m.slice(5))-(+x.start.slice(0,4)*12+ +x.start.slice(5)))%ef) continue;}
       const v=pjVal(x),grp=pjGrp(x);g[grp]+=v;it.push({id:x.id,v});}
     const calc=Object.assign({},g),ov={};if(ovr[m])for(const k in ovr[m]){if(P.noEpa&&k==='epa')continue;g[k]=ovr[m][k];ov[k]=true;}
     return {real:false,g,it,calc,ov,base:agg[addM(m,-12)]?'n-1':'moy'};
@@ -1430,7 +1475,7 @@ function pjDetOpen(m,gk,msg){
     let pv={};if(hasB){const sm=computeTable(S.tx,exOf(bm),S.children,S.manual),i=ymI(bm);ps.forEach(p=>pv[p.id]=(sm[p.id]||[])[i]||0);}else{const a=posteAvg12();ps.forEach(p=>pv[p.id]=a[p.id]||0);}
     if(gk==='exc'&&!P.exc){rows='<tr><td class="mut">Exceptionnel de l\'an dernier non repris (case décochée)</td><td></td></tr>';}
     else rows=ps.map(p=>[p.name,pv[p.id]]).filter(x=>Math.abs(x[1])>0.5).map(x=>`<tr><td>${esc(x[0])}</td><td class="amt">${f0(sgn*x[1])}</td></tr>`).join('');
-    rows+=v.it.map(o=>{const x=sc.items.find(y=>y.id===o.id);const g2=x.type==='fixe'?'fixe':x.type==='epa'?'epa':x.type==='rev'?'rev':'exc';return g2===gk?`<tr><td>↳ ${esc(x.label||PJ_TYPES[x.type])} <span class="mut">(changement)</span></td><td class="amt">${f0(sgn*o.v)}</td></tr>`:'';}).join('');
+    rows+=v.it.map(o=>{const x=sc.items.find(y=>y.id===o.id);const g2=pjGrp(x);return g2===gk?`<tr><td>↳ ${esc(x.label||PJ_TYPES[x.type])} <span class="mut">(${pjSet(x)?'écart avec le nouveau montant':'changement'})</span></td><td class="amt">${f0(sgn*o.v)}</td></tr>`:'';}).join('');
     if(v.adj&&gk==='epa')rows+=`<tr><td>Réduction pour garder la trésorerie minimum</td><td class="amt">−${f0(v.adj)}</td></tr>`;
     if(v.adjUp&&gk==='epa')rows+=`<tr><td>Excédent placé (trésorerie maximum)</td><td class="amt">+${f0(v.adjUp)}</td></tr>`;}
   const ov=v.ov&&v.ov[gk];
@@ -1450,28 +1495,29 @@ function pjModOpen(sc,id,msg){
   dlg(`<div class="row" style="justify-content:space-between"><b>Modifier : ${esc(x.label||PJ_TYPES[x.type])}</b><button data-act="dno">Fermer</button></div>
   <p class="mut">Scénario « ${esc(sc.name)} »</p>
   <div style="display:grid;gap:8px;margin-top:8px">
-  <label>Type<br><select id="pjm-type">${Object.keys(PJ_TYPES).map(k=>`<option value="${k}"${k===x.type?' selected':''}>${PJ_TYPES[k]}</option>`).join('')}</select></label>
-  <label>Ligne du tableau <span class="mut">(pour une baisse ou un arrêt)</span><br>${pjLineSel('pjm-line',x.line||'')}</label>
+  <label>Type<br><select id="pjm-type">${pjTypeOpts(x.type)}</select></label>
+  <label>Ligne du tableau <span class="mut">(pour un revenu ou une dépense qui existe déjà)</span><br>${pjLineSel('pjm-line',x.line||'')}</label>
   <label>Nom<br><input type="text" id="pjm-lab" value="${esc(x.label||'')}" style="width:100%"></label>
   <label>Régularité<br>${pjFreqSel('id="pjm-freq"',pjFreq(x))} <span class="mut">(sans effet pour une dépense ou recette ponctuelle : une fois)</span></label>
-  <label>Montant (€, ${one?'une fois':'à chaque échéance'}) <span class="mut">sans signe, sauf baisse de revenu : −300</span><br><input type="text" inputmode="decimal" id="pjm-amt" value="${esc(String(x.amount==null?'':x.amount).replace('.',','))}" style="width:140px"></label>
+  <label>Montant (€, ${one?'une fois':'à chaque échéance'}) <span class="mut">sans signe ; pour une ligne existante : le nouveau montant, 0 = arrêt</span><br><input type="text" inputmode="decimal" id="pjm-amt" value="${esc(String(x.amount==null?'':x.amount).replace('.',','))}" style="width:140px"></label>
   <label>Début<br><input type="month" id="pjm-start" value="${esc(x.start||'')}"></label>
   <label>Fin <span class="mut">(facultatif, sans effet pour une dépense ou recette ponctuelle)</span><br><input type="month" id="pjm-end" value="${esc(x.end||'')}"></label></div>
   ${msg?`<p class="warn">${esc(msg)}</p>`:''}
   <div class="row" style="margin-top:12px"><button class="pri" data-act="pjmsave" data-id="${esc(x.id)}">Enregistrer</button><button data-act="dno">Annuler</button></div>`);
 }
+let pjEd=false;
 function scTiles(P){
-  const sg=x=>pjVal(x)<0?-1:1,mo=m=>m?ymLab(m):'';
-  const tile=x=>{const on=x.id===P.sel,its=(x.items||[]),act=its.filter(i=>i.on!==false);
-    const sum=t=>Math.round(act.filter(i=>t.includes(i.type)&&pjFreq(i)>0).reduce((a,i)=>a+(i.type==='rev'||i.type==='rstop'?pjVal(i):-pjVal(i))/pjFreq(i),0));
-    const li=its.map(i=>`<li style="${i.on===false?'opacity:.5':''}">${esc(i.label||PJ_TYPES[i.type])}${i.line?` <span class="mut">(${esc(pjLineLab(i.line))})</span>`:''} : <b class="${sg(i)<0?'neg':''}">${sg(i)<0?'−':'+'}${f0(Math.abs(+i.amount||0))} €</b><span class="mut">${pjFreq(i)===0?' une fois, '+mo(i.start):' '+PJ_FREQ[pjFreq(i)].toLowerCase()+', dès '+mo(i.start)+(i.end?' jusqu\'à '+mo(i.end):'')}${i.on===false?' (en attente)':''}</span></li>`).join('');
+  const sg=x=>pjVal(x)<0?-1:1,mo=m=>m?ymLab(m):'',LN=pjLines(),lav=k=>(LN.d.concat(LN.r).find(z=>z.k===k)||{avg:0}).avg;
+  const tile=x=>{const on=pjEd&&x.id===P.sel,its=(x.items||[]),act=its.filter(i=>i.on!==false);
+    const sum=t=>Math.round(act.filter(i=>t.includes(i.type)&&pjFreq(i)>0).reduce((a,i)=>a+(pjSet(i)?(act.some(z=>pjSet(z)&&z.line===i.line&&pjFreq(z)>0&&z.start>i.start)?0:Math.abs(+i.amount||0)/pjFreq(i)-lav(i.line)):(i.type==='rev'||i.type==='rstop'?pjVal(i):-pjVal(i))/pjFreq(i)),0));
+    const li=its.map(i=>`<li style="${i.on===false?'opacity:.5':''}">${esc(i.label||PJ_TYPES[i.type])}${i.line?` <span class="mut">(${esc(pjLineLab(i.line))})</span>`:''} : ${pjSet(i)?(+i.amount?`nouveau montant <b>${f0(Math.abs(+i.amount))} €</b>`:'<b>arrêt</b>'):`<b class="${sg(i)<0?'neg':''}">${sg(i)<0?'−':'+'}${f0(Math.abs(+i.amount||0))} €</b>`}<span class="mut">${pjFreq(i)===0?' une fois, '+mo(i.start):(pjSet(i)&&!+i.amount?' ':' '+PJ_FREQ[pjFreq(i)].toLowerCase()+', ')+'dès '+mo(i.start)+(i.end?' jusqu\'à '+mo(i.end):'')}${i.on===false?' (en attente)':''}</span></li>`).join('');
     const sh=P.show.includes(x.id);
-    return `<div class="scf${sh?' on':''}"${on?' style="outline:2px dashed var(--acc);outline-offset:2px"':''}><div class="row" style="justify-content:space-between"><b>${esc(x.name)}</b>${on?'<span class="mut">✏️ En modification</span>':`<button data-act="pjpick" data-id="${esc(x.id)}">Modifier</button>`}</div>
+    return `<div class="scf${sh?' on':''}"${on?' style="outline:2px dashed var(--acc);outline-offset:2px"':''}><div class="row" style="justify-content:space-between"><b>${esc(x.name)}</b>${on?'<button class="pri" data-act="pjend">✓ Valider</button>':`<button data-act="pjpick" data-id="${esc(x.id)}">Modifier</button>`}</div>
      <label><input type="checkbox" data-act="pjshow" data-id="${esc(x.id)}"${sh?' checked':''}> <b>Afficher dans le tableau</b></label>
      ${its.length?`<ul>${li}</ul>`:'<p class="mut">Aucun changement : vos dépenses et revenus actuels.</p>'}
-     <p class="mut">En moyenne par mois : revenus ${sum(['rev','rstop'])<0?'−':'+'}${f0(Math.abs(sum(['rev','rstop'])))||0} €, dépenses ${sum(['fixe','dstop'])<0?'+':'−'}${f0(Math.abs(sum(['fixe','dstop'])))||0} €, épargne −${f0(sum(['epa']))||0} €</p>
+     <p class="mut">En moyenne par mois : revenus ${sum(['rev','rstop','rset'])<0?'−':'+'}${f0(Math.abs(sum(['rev','rstop','rset'])))||0} €, dépenses ${sum(['fixe','dstop','dset'])<0?'+':'−'}${f0(Math.abs(sum(['fixe','dstop','dset'])))||0} €, épargne −${f0(sum(['epa']))||0} €</p>
      <label class="mut"><input type="checkbox" data-act="pjon" data-id="${esc(x.id)}"${x.on!==false?' checked':''}> Compter dans le comparatif</label></div>`;};
-  return `<div class="card"><div class="row" style="justify-content:space-between"><b>Vos scénarios</b><span class="row"><button data-act="pjnew">+ Nouveau scénario</button><button data-act="pjdup">Dupliquer le scénario choisi</button><button data-act="pjrm">Supprimer le scénario choisi</button>${noteBtn('Projets à venir','Vos scénarios')}</span></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>Vos scénarios</b><span class="row"><button data-act="pjnew">+ Nouveau scénario</button>${pjEd?`<button data-act="pjdup">Dupliquer le scénario choisi</button><button data-act="pjrm">Supprimer le scénario choisi</button>`:''}${noteBtn('Projets à venir','Vos scénarios')}</span></div>
    <p class="mut">Un scénario = un ensemble de dépenses et de revenus à venir (ex. « Achat maison » : prêt, taxe foncière, fin du loyer). Cochez un ou plusieurs scénarios : leurs montants s'additionnent dans le tableau. Aucun coché = vos dépenses et revenus actuels.</p>
    <div class="scg">${P.scen.map(tile).join('')}</div></div>`;
 }
@@ -1488,7 +1534,7 @@ function pjAnnual(sc,P,R0,months,NY){
   const tdv=v=>`<td class="${v<-0.5?'neg':''}">${f0(v)||'0'}</td>`;
   const row=(l,f,cls)=>{const a=Y.map(ms=>T(ms.map(m=>f(R.vals[m]))));return `<tr class="${cls||''}"><td>${l}</td>${a.map(tdv).join('')}<td class="tot"><b>${f0(T(a))||'0'}</b></td></tr>`;};
   const grp=pjGrp;
-  const itRow=x=>row('↳ '+esc(x.label||PJ_TYPES[x.type]),v=>{const o=v.it.find(y=>y.id===x.id);if(!o)return 0;const g=grp(x);return x.type==='rev'||x.type==='rstop'?o.v*v.fr:g==='epa'?o.v:o.v*v.fd;},'s');
+  const itRow=x=>row('↳ '+esc(x.label||PJ_TYPES[x.type]),v=>{const o=v.it.find(y=>y.id===x.id);if(!o)return 0;const g=grp(x);return g==='rev'?o.v*v.fr:g==='epa'?o.v:o.v*v.fd;},'s');
   const its=g=>sc.items.filter(x=>x.on!==false&&grp(x)===g&&!(P.noEpa&&g==='epa')).map(itRow).join('');
   const head='<tr><th>Année</th>'+Y.map(ms=>`<th title="${ymLab(ms[0])} → ${ymLab(ms[11])}">${lab(ms)}</th>`).join('')+`<th class="tot">Total<br><span class="mut tsub" style="font-size:11px">${NY} ans</span></th></tr>`;
   const ys=Y.map(ms=>{const rev=T(ms.map(m=>R.vals[m].g.rev)),dep=T(ms.map(m=>{const g=R.vals[m].g;return g.fixe+g.var+g.exc;}));return {lab:lab(ms),rev,dep,sol:T(ms.map(m=>R.vals[m].sol))};});
@@ -1544,7 +1590,7 @@ function projView(){
   const R=projCalc(scV,months,P,agg);
   const tdv=(v,neg)=>`<td class="${neg&&v<-0.5?'neg':''}">${f0(v)}</td>`,T=a=>a.reduce((x,y)=>x+y,0);
   const row=(lab,f,cls,neg,noTot,gk)=>{const a=months.map(m=>f(R.vals[m]));return `<tr class="${cls||''}"><td>${lab}</td>${a.map((v,i)=>gk?`<td class="clk ${neg&&v<-0.5?'neg':''}" data-act="pjdet" data-m="${months[i]}" data-g="${gk}"${R.vals[months[i]].ov&&R.vals[months[i]].ov[gk]?' style="font-style:italic;text-decoration:underline dotted" title="Modifié à la main"':R.vals[months[i]].adj&&gk==='epa'?' style="color:var(--warn)" title="Épargne réduite pour garder la trésorerie"':R.vals[months[i]].adjUp&&gk==='epa'?' style="color:var(--ok)" title="Épargne augmentée : excédent de trésorerie"':''}>${f0(v)}</td>`:tdv(v,neg)).join('')}<td class="tot"><b>${noTot?'':f0(T(a))}</b></td></tr>`;};
-  const itRow=x=>`<tr class="s"><td style="white-space:normal">↳ ${esc(x.label||PJ_TYPES[x.type])}</td>${months.map(m=>{const o=R.vals[m].it.find(y=>y.id===x.id);return tdv(o?o.v:0,true);}).join('')}<td class="tot"><b>${f0(T(months.map(m=>{const o=R.vals[m].it.find(y=>y.id===x.id);return o?o.v:0;})))}</b></td></tr>`;
+  const itRow=x=>`<tr class="s"><td style="white-space:normal">↳ ${esc(x.label||PJ_TYPES[x.type])}${pjSet(x)?' <span class="mut">(écart)</span>':''}</td>${months.map(m=>{const o=R.vals[m].it.find(y=>y.id===x.id);return tdv(o?o.v:0,true);}).join('')}<td class="tot"><b>${f0(T(months.map(m=>{const o=R.vals[m].it.find(y=>y.id===x.id);return o?o.v:0;})))}</b></td></tr>`;
   const its=g=>scV.items.filter(x=>pjGrp(x)===g).map(itRow).join('');
   const head='<tr><th>Mois</th>'+months.map(m=>`<th>${ymLab(m)}<br><span class="mut" style="font-size:11px">${R.vals[m].real?'réel':R.vals[m].base==='n-1'?'n-1':'moyenne'}</span></th>`).join('')+`<th class="tot">Total<br><span class="mut tsub" style="font-size:11px">${months.length} mois · ${ymLab(months[0])} → ${ymLab(months[months.length-1])}</span></th></tr>`;
   const tbl=`<div class="tblw main"><table class="pjt"><thead>${head}</thead>
@@ -1570,8 +1616,8 @@ function projView(){
     return `<tr${x.id===P.sel?' class="rc"':''}><td>${x.id?`<input type="checkbox" data-act="pjon" data-id="${esc(x.id)}" checked title="Décocher = en attente"> `:''}${esc(x.name)}</td><td>${tr.length?f0(tr[tr.length-1])||'0':''}</td><td class="${tr.length&&Math.min(...tr)<0?'neg':''}">${tr.length?f0(Math.min(...tr))||'0':''}</td><td>${f0(ep)||'0'}</td><td>${f0(T(months.map(m=>r.vals[m].sol)))||'0'}</td></tr>`;}).join('');
   const IE=(x,f,v,w,ty)=>`<input type="${ty||'text'}" data-act="pjitem" data-id="${esc(x.id)}" data-f="${f}" value="${esc(v==null?'':v)}"${w?` style="width:${w}px"`:''}>`;
   const items=sc.items.length?sc.items.map(x=>`<div class="crow" style="${x.on===false?'opacity:.5':''}"><span class="row" style="gap:6px"><input type="checkbox" data-act="pjitem" data-id="${esc(x.id)}" data-f="on"${x.on!==false?' checked':''} title="Décocher = en attente">
-   <select data-act="pjitem" data-id="${esc(x.id)}" data-f="type">${Object.keys(PJ_TYPES).map(k=>`<option value="${k}"${k===x.type?' selected':''}>${PJ_TYPES[k]}</option>`).join('')}</select>
-   ${x.line?`<span class="mut">${esc(pjLineLab(x.line))}</span>`:''}${IE(x,'label',x.label,170)}${IE(x,'amount',x.amount,80)} € ${x.type==='once'||x.type==='in'?'<span class="mut">une fois</span>':pjFreqSel(`data-act="pjitem" data-id="${esc(x.id)}" data-f="freq"`,pjFreq(x))} <span class="mut">début</span>${IE(x,'start',x.start,0,'month')}${pjFreq(x)===0?'':`<span class="mut">fin</span>${IE(x,'end',x.end,0,'month')}`}</span><span class="row" style="gap:6px"><button data-act="pjmod" data-id="${esc(x.id)}">Modifier</button><button data-act="pjdel" data-id="${esc(x.id)}">Supprimer</button></span></div>`).join('')+'<p class="mut">« Modifier » ouvre la ligne dans une fenêtre. Vous pouvez aussi changer les champs directement. Case décochée = changement en attente (non compté).</p>':'<p class="mut">Aucun changement. Ajoutez-en un ci-dessous.</p>';
+   <select data-act="pjitem" data-id="${esc(x.id)}" data-f="type">${pjTypeOpts(x.type)}</select>
+   ${x.line?`<span class="mut">${esc(pjLineLab(x.line))}</span>`:''}${IE(x,'label',x.label,170)}${IE(x,'amount',x.amount,80)} € ${x.type==='once'||x.type==='in'?'<span class="mut">une fois</span>':pjFreqSel(`data-act="pjitem" data-id="${esc(x.id)}" data-f="freq"`,pjFreq(x))} <span class="mut">début</span>${IE(x,'start',x.start,0,'month')}${pjFreq(x)===0?'':`<span class="mut">fin</span>${IE(x,'end',x.end,0,'month')}`}</span><span class="row" style="gap:6px"><button data-act="pjmod" data-id="${esc(x.id)}">Modifier</button><button data-act="pjdel" data-id="${esc(x.id)}">Supprimer</button></span></div>`).join('')+'<p class="mut">Un champ changé ici est pris en compte tout de suite. « Modifier » ouvre la même ligne en grand, et permet de changer la ligne du tableau. Case décochée = changement en attente (non compté).</p>':'<p class="mut">Aucun changement. Ajoutez-en un ci-dessous.</p>';
   const waiting=P.scen.filter(x=>x.on===false);
   const nx=addM(cy,1);
   return wizHtml(sc)+`<div class="card"><div class="row" style="justify-content:space-between"><b>Projets à venir</b>${noteBtn('Projets à venir','Projection')}</div>
@@ -1580,13 +1626,13 @@ function projView(){
   ${AN?`<label class="mut">Hausse des revenus <input type="text" inputmode="decimal" data-act="pjgr" value="${String(P.gr==null?2:+P.gr).replace('.',',')}" style="width:48px"> %/an</label><label class="mut">Hausse des dépenses <input type="text" inputmode="decimal" data-act="pjgd" value="${String(P.gd==null?2:+P.gd).replace('.',',')}" style="width:48px"> %/an</label>`:''}
   <label class="mut"><input type="checkbox" data-act="pjexc"${P.exc?' checked':''}> Reprendre l'exceptionnel de l'an dernier</label></div></div>
   ${scTiles(P)}
-  <div class="card"><div class="row" style="justify-content:space-between"><b>Modifier le scénario choisi : « ${esc(sc.name)} »</b><span class="row"><input type="text" id="pj-name" value="${esc(sc.name)}" size="18"><button data-act="pjren">Renommer</button></span></div>
+  ${pjEd?`<div class="card" id="pj-card"><div class="row" style="justify-content:space-between"><b>Modifier le scénario : « ${esc(sc.name)} »</b><span class="row"><input type="text" id="pj-name" value="${esc(sc.name)}" size="18"><button data-act="pjren">Renommer</button><button class="pri" data-act="pjend">✓ Valider</button></span></div>
   <p class="mut">Ajoutez ici les dépenses et revenus de ce scénario.</p><div class="row" style="justify-content:flex-end">${noteBtn('Projets à venir','Changements')}</div>${items}
-  <div class="row" style="margin-top:10px"><select id="pj-type" data-act="pjtype">${Object.keys(PJ_TYPES).map(k=>`<option value="${k}">${PJ_TYPES[k]}</option>`).join('')}</select>
+  <div class="row" style="margin-top:10px"><select id="pj-type" data-act="pjtype">${pjTypeOpts('dset')}</select>
   <input type="text" id="pj-lab" placeholder="Libellé (ex. Emprunt maison)" size="22"><input type="text" id="pj-amt" inputmode="decimal" placeholder="Montant €" size="9">${pjFreqSel('id="pj-freq"',1)}
   <label class="mut">Début <input type="month" id="pj-start" value="${nx}"></label><label class="mut">Fin <input type="month" id="pj-end"></label><button class="pri" data-act="pjadd">Ajouter</button></div>
-  <div class="row" id="pj-stopbox" style="display:none;margin-top:6px">${pjLineSel('pj-line','')}<select id="pj-mode"><option value="stop">Arrêter (montant = moyenne des 12 derniers mois)</option><option value="red">Réduire de (tapez le montant de la baisse)</option></select></div>
-  <p class="mut"><b>Baisse ou arrêt :</b> choisissez la ligne du tableau (ex. Logement › Loyer). « Arrêter » reprend la moyenne des 12 derniers mois si vous laissez le montant vide.<br><b>Montant :</b> tapez-le toujours sans signe. L'application sait déjà si c'est une dépense ou un revenu. Une seule exception : pour une <b>baisse</b> de revenu (temps partiel, fin de prime…), mettez un signe moins devant, par exemple −300.<br><b>Régularité :</b> le montant est celui de chaque échéance. Exemple : taxe foncière 1 200 €, chaque année, début octobre. Fin vide = sans fin.</p></div>
+  <div class="row" id="pj-stopbox" style="margin-top:6px"><span class="mut">Ligne à changer :</span>${pjLineSel('pj-line','')}</div>
+  <p class="mut"><b>Revenu ou dépense qui existe déjà :</b> choisissez la ligne (ex. Revenus › Salaire 1) et tapez le nouveau montant complet, pas la différence. Il remplace l'ancien à partir du début choisi. 0 = arrêt.<br><b>Montant :</b> toujours sans signe.<br><b>Régularité :</b> le montant est celui de chaque échéance. Exemple : taxe foncière 1 200 €, chaque année, début octobre. Fin vide = sans fin.</p><div class="row" style="justify-content:flex-end"><button class="pri" data-act="pjend">✓ Valider le scénario</button></div></div>`:''}
   <div class="card${full?' full':''}"><div class="row" style="justify-content:flex-end"><button data-act="${full?'fulloff':'fullon'}">${full?'Fermer la pleine page':'Pleine page'}</button>${noteBtn('Projets à venir','Tableau projeté')}</div><p style="margin:0 0 6px"><b>Affiché :</b> ${esc(scV.name)}</p>${AN?tblA:tbl}${adjH}</div>
   <div class="card"><div class="row" style="justify-content:space-between"><b>Comparatif des scénarios</b>${noteBtn('Projets à venir','Comparatif des scénarios')}</div><div class="tblw"><table><tr><th>Scénario</th><th>Trésorerie finale</th><th>Trésorerie la plus basse</th><th>Épargne cumulée</th><th>Solde cumulé</th></tr>${cmp}</table></div>${waiting.length?`<p class="mut">En attente : ${waiting.map(x=>`<label style="margin-right:10px"><input type="checkbox" data-act="pjon" data-id="${esc(x.id)}"> ${esc(x.name)}</label>`).join('')}</p>`:''}<p class="mut">Décochez un scénario pour le mettre en attente (hors comparatif).</p></div>`;
 }
@@ -1694,19 +1740,26 @@ async function cashAdd(){
   $('dlgx').innerHTML='';report=`<div class="okb">Dépense en espèces ajoutée : ${f2(amt)} € · ${esc(labelOf(p,sb))}.</div>`;await save();appView();
 }
 const PAT_T=['Compte courant','Livret','Assurance-vie','PEA / placements','Immobilier','Véhicule','Autre'];
+let patTab='own',patEd='';
+const patBtns=(k,x,i,n)=>`<span style="white-space:nowrap"><button data-act="patmv" data-k="${k}|${esc(x.id)}" data-d="-1" title="Monter" aria-label="Monter ${esc(x.name)}"${i?'':' disabled'}>▲</button> <button data-act="patmv" data-k="${k}|${esc(x.id)}" data-d="1" title="Descendre" aria-label="Descendre ${esc(x.name)}"${i<n-1?'':' disabled'}>▼</button></span> <button data-act="pated" data-k="${k}|${esc(x.id)}">Modifier</button>`;
+const patForm=(k,x)=>`<div class="crow"><span class="row"><input type="text" id="pe-name" value="${esc(x.name)}" size="22" aria-label="Nom">${k==='assets'?`<select id="pe-type" aria-label="Type">${[...new Set(PAT_T.concat(x.type||[]))].map(t=>`<option${t===x.type?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<label class="mut">Fin <input type="month" id="pe-fin" value="${esc(x.fin||'')}"></label>`}</span><span><button class="pri" data-act="patok" data-k="${k}|${esc(x.id)}">Enregistrer</button> <button data-act="patno">Annuler</button></span></div>`;
 function patView(){
   const P=S.pat||{assets:[],debts:[]},lb=lastBalance(),A=avg12();
   const ta=(P.assets||[]).reduce((a,x)=>a+(+x.value||0),0)+(lb?lb.v:0),td=(P.debts||[]).reduce((a,x)=>a+(+x.crd||0),0),mens=(P.debts||[]).reduce((a,x)=>a+(+x.mens||0),0),taux=A.rev>0?mens/A.rev*100:null;
   const inp=(k,id,f,v,sz)=>`<input type="text" inputmode="decimal" class="mi" style="width:${sz||90}px" data-act="patv" data-k="${k}|${id}|${f}" value="${esc(v==null?'':v)}">`;
   const C=(t,b)=>`<div class="card"><div class="row" style="justify-content:space-between"><b>${t}</b>${noteBtn('Patrimoine',t)}</div>${b}</div>`;
-  return C('Patrimoine net',`<table><tr><td>Actifs</td><td class="amt">${f0(ta)||0} €</td></tr><tr><td>Dettes (capital restant dû)</td><td class="amt neg">${td?'-'+f0(td):'0'} €</td></tr><tr class="rc"><td>Patrimoine net</td><td class="amt">${f0(ta-td)||0} €</td></tr></table>
+  const K=capCalc(),e=x=>(f0(x)||'0')+' €',now=lb?Math.max(0,lb.v-K.dep):0;
+  const tl=(k,ic,ti,v,sub)=>`<button data-act="pattab" data-k="${k}" class="${patTab===k?'on':''}" aria-expanded="${patTab===k}"><span>${ic} ${ti}</span><span class="big">${v}</span><span class="mut">${sub}</span></button>`;
+  const say=x=>`<p style="margin:0 0 12px">${x}</p>`;
+  const tiles=`<div class="pt3">${tl('own','🏠','Ce que je possède',e(ta-td),`${e(ta)} de biens − ${e(td)} de crédits`)}${tl('loan','🏦','Ce que je peux emprunter',K.ok?e(K.conf.cap):'À calculer',K.ok?`sans changer de niveau de vie · maximum ${e(K.max.cap)}`:'tapez le taux de votre banque')}${tl('save','🌱','Ce que je peux placer',A.n?e(K.cons)+'<small style="font-size:14px;font-weight:400"> par mois</small>':'À calculer',A.n?(lb?`et ${e(now)} tout de suite`:'épargne conseillée'):'classez d\'abord vos opérations')}</div>`;
+  const own=()=>say('Notez vos biens et vos crédits en cours. Le solde de vos comptes s\'ajoute tout seul.')+C('Patrimoine net',`<table><tr><td>Actifs</td><td class="amt">${f0(ta)||0} €</td></tr><tr><td>Dettes (capital restant dû)</td><td class="amt neg">${td?'-'+f0(td):'0'} €</td></tr><tr class="rc"><td>Patrimoine net</td><td class="amt">${f0(ta-td)||0} €</td></tr></table>
    <p class="mut">Taux d'endettement : ${taux==null?'—':`<b class="${taux>35?'neg':''}">${taux.toFixed(1)} %</b>`} (mensualités ${f0(mens)||0} € / revenus moyens ${f0(A.rev)||0} €). Règle des banques (HCSF) : 35 % au plus, assurance emprunteur comprise. Saisissez les mensualités assurance comprise.</p>`)
   +C('Ce que vous possédez',`${lb?`<div class="crow"><span>Comptes bancaires <span class="mut">(dernier solde des relevés, ${lb.end.split('-').reverse().join('/')})</span></span><span class="amt">${f0(lb.v)} €</span></div>`:''}
-   ${(P.assets||[]).map(x=>`<div class="crow"><span><b>${esc(x.name)}</b> <span class="mut">${esc(x.type)} · mis à jour le ${esc((x.date||'').split('-').reverse().join('/'))}</span></span><span>${inp('assets',x.id,'value',x.value)} € <button data-act="patdel" data-k="assets|${x.id}">Supprimer</button></span></div>`).join('')||'<p class="mut">Aucun bien saisi.</p>'}
+   ${(P.assets||[]).map((x,i,L)=>patEd==='assets|'+x.id?patForm('assets',x):`<div class="crow"><span><b>${esc(x.name)}</b> <span class="mut">${esc(x.type)} · mis à jour le ${esc((x.date||'').split('-').reverse().join('/'))}</span></span><span>${inp('assets',x.id,'value',x.value)} € ${patBtns('assets',x,i,L.length)} <button data-act="patdel" data-k="assets|${x.id}">Supprimer</button></span></div>`).join('')||'<p class="mut">Aucun bien saisi.</p>'}
    <div class="row" style="margin-top:8px"><select id="pa-type">${PAT_T.map(t=>`<option>${t}</option>`).join('')}</select><input type="text" id="pa-name" placeholder="Nom (ex. Livret A)" size="18"><input type="text" id="pa-val" inputmode="decimal" placeholder="Valeur €" size="10"><button class="pri" data-act="paadd">Ajouter</button></div>`)
-  +C('Vos emprunts',`${(P.debts||[]).map(x=>`<div class="crow"><span><b>${esc(x.name)}</b>${x.fin?` <span class="mut">fin ${esc(ymLab(x.fin))}</span>`:''}</span><span class="mut">Restant dû ${inp('debts',x.id,'crd',x.crd)} € · Mensualité ${inp('debts',x.id,'mens',x.mens,70)} € <button data-act="patdel" data-k="debts|${x.id}">Supprimer</button></span></div>`).join('')||'<p class="mut">Aucun emprunt saisi.</p>'}
-   <div class="row" style="margin-top:8px"><input type="text" id="pd-name" placeholder="Nom (ex. Prêt maison)" size="18"><input type="text" id="pd-crd" inputmode="decimal" placeholder="Restant dû €" size="11"><input type="text" id="pd-mens" inputmode="decimal" placeholder="Mensualité €" size="11"><label class="mut">Fin <input type="month" id="pd-fin"></label><button class="pri" data-act="pdadd">Ajouter</button></div>`)
-  +capView()+crView()+'<p class="mut">Les valeurs sont saisies à la main et mises à jour quand vous le souhaitez. Elles sont chiffrées comme le reste.</p>';
+  +C('Vos emprunts',`${(P.debts||[]).map((x,i,L)=>patEd==='debts|'+x.id?patForm('debts',x):`<div class="crow"><span><b>${esc(x.name)}</b>${x.fin?` <span class="mut">fin ${esc(ymLab(x.fin))}</span>`:''}</span><span class="mut">Restant dû ${inp('debts',x.id,'crd',x.crd)} € · Mensualité ${inp('debts',x.id,'mens',x.mens,70)} € ${patBtns('debts',x,i,L.length)} <button data-act="patdel" data-k="debts|${x.id}">Supprimer</button></span></div>`).join('')||'<p class="mut">Aucun emprunt saisi.</p>'}
+   <div class="row" style="margin-top:8px"><input type="text" id="pd-name" placeholder="Nom (ex. Prêt maison)" size="18"><input type="text" id="pd-crd" inputmode="decimal" placeholder="Restant dû €" size="11"><input type="text" id="pd-mens" inputmode="decimal" placeholder="Mensualité €" size="11"><label class="mut">Fin <input type="month" id="pd-fin"></label><button class="pri" data-act="pdadd">Ajouter</button></div>`)+'<p class="mut">Les valeurs sont saisies à la main et mises à jour quand vous le souhaitez. Elles sont chiffrées comme le reste.</p>';
+  return '<div class="patw">'+tiles+(patTab==='loan'?say('Un nouveau prêt, d\'après vos revenus réels et vos crédits en cours. Décrivez le projet, lisez le résultat, puis comparez les offres des banques.')+capView(K)+crView():patTab==='save'?say('L\'argent que vous pouvez mettre de côté, une fois vos dépenses et une réserve de sécurité comptées.')+(plView(K)||'<div class="card"><p class="mut">Importez et classez des opérations : le calcul part de vos 12 derniers mois.</p></div>'):own())+'</div>';
 }
 const CAP_T={rp:'Résidence principale',loc:'Investissement locatif',auto:'Crédit auto ou travaux'};
 function capState(){S.cap=Object.assign({type:'rp',taux:'',duree:25,ass:0.3,apport:0,loyer:0,loyerAct:0,notaire:'ancien',rev:'',tauxPl:3},S.cap||{});return S.cap;}
@@ -1725,29 +1778,32 @@ function capCalc(){
   const one=m=>{const cap=fac?m/fac:0;return {m,cap,tot:cap+ap,prix:(cap+ap)/(1+nf),cout:fac?m*n-cap:0,taux:Rt?(exist+m)/Rt*100:0,rav:Rt-exist-m};};
   return {C,b,R,R0,loy,Rt,exist,n,nf,ap,ok:num(C.taux)>0&&n>0,max:one(mmax),conf:one(conf),cons,dep,A};
 }
-function capView(){
-  const K=capCalc(),C=K.C,f=x=>(f0(x)||'0')+' €',inp=(fl,v,w,ph)=>`<input type="text" inputmode="decimal" class="mi" style="width:${w||80}px" data-act="cap" data-f="${fl}" value="${esc(v==null?'':v)}"${ph?` placeholder="${esc(ph)}"`:''}>`;
+let capOpen=false;
+document.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.det==='cap'){capOpen=e.target.open;e.target.querySelector('summary').textContent=(capOpen?'Masquer':'Voir')+' le détail du calcul';}},true);
+function capView(K){
+  const C=K.C,f=x=>(f0(x)||'0')+' €',inp=(fl,v,w,ph)=>`<input type="text" inputmode="decimal" class="mi" style="width:${w||80}px" data-act="cap" data-f="${fl}" value="${esc(v==null?'':v)}"${ph?` placeholder="${esc(ph)}"`:''}>`;
   const H=(t,b)=>`<div class="card"><div class="row" style="justify-content:space-between"><b>${t}</b>${noteBtn('Patrimoine',t)}</div>${b}</div>`;
   const imm=C.type!=='auto';
-  const form=`<div class="row"><b>Projet</b><select data-act="cap" data-f="type">${Object.keys(CAP_T).map(k=>`<option value="${k}"${k===C.type?' selected':''}>${CAP_T[k]}</option>`).join('')}</select></div>
-   <div class="row" style="margin-top:8px"><label class="mut">Taux du prêt ${inp('taux',C.taux,60,'ex. 3,4')} %</label><label class="mut">Durée ${inp('duree',C.duree,50)} ans</label><label class="mut">Assurance ${inp('ass',C.ass,50)} % par an</label><label class="mut">Apport ${inp('apport',C.apport,90)} €</label></div>
-   <div class="row" style="margin-top:6px">${imm?`<label class="mut">Frais de notaire <select data-act="cap" data-f="notaire"><option value="ancien"${C.notaire!=='neuf'?' selected':''}>ancien (7,5 %)</option><option value="neuf"${C.notaire==='neuf'?' selected':''}>neuf (2,5 %)</option></select></label>`:''}
-   ${C.type==='loc'?`<label class="mut">Loyer attendu ${inp('loyer',C.loyer,80)} € par mois</label>`:''}${C.type==='rp'?`<label class="mut">Loyer actuel qui disparaît ${inp('loyerAct',C.loyerAct,80)} €</label>`:''}
-   <label class="mut">Revenus retenus ${inp('rev',C.rev,90,f0(K.R0)||'0')} € par mois <span class="mut">(vide = calcul automatique)</span></label></div>`;
+  const form=`<div class="row"><b>1. Mon projet</b><select data-act="cap" data-f="type">${Object.keys(CAP_T).map(k=>`<option value="${k}"${k===C.type?' selected':''}>${CAP_T[k]}</option>`).join('')}</select></div>
+   <div class="pfld"><label class="mut">Taux du prêt <span>${inp('taux',C.taux,60,'ex. 3,4')} %</span></label><label class="mut">Durée <span>${inp('duree',C.duree,50)} ans</span></label><label class="mut">Assurance <span>${inp('ass',C.ass,50)} % par an</span></label><label class="mut">Apport <span>${inp('apport',C.apport,90)} €</span></label>
+   ${imm?`<label class="mut">Frais de notaire <select data-act="cap" data-f="notaire"><option value="ancien"${C.notaire!=='neuf'?' selected':''}>ancien (7,5 %)</option><option value="neuf"${C.notaire==='neuf'?' selected':''}>neuf (2,5 %)</option></select></label>`:''}
+   ${C.type==='loc'?`<label class="mut">Loyer attendu <span>${inp('loyer',C.loyer,80)} € par mois</span></label>`:''}${C.type==='rp'?`<label class="mut">Loyer actuel qui disparaît <span>${inp('loyerAct',C.loyerAct,80)} €</span></label>`:''}
+   <label class="mut">Revenus retenus <span>${inp('rev',C.rev,90,f0(K.R0)||'0')} € par mois</span> <span class="mut">(vide = calcul automatique)</span></label></div>`;
   const base=`<p class="mut">Revenus retenus : ${f(K.R)} par mois${String(C.rev).trim()?' (saisis)':` = salaires et primes moyens ${f(K.b.sal)} + impôt prélevé à la source ${f(K.b.pas)} (la banque compte le net avant impôt), moyenne de ${K.b.n} mois`}. CAF non comptée (${f(K.b.caf)}).${K.loy?` Loyer compté à 70 % : ${f(K.loy)}.`:''} Crédits en cours (onglet Patrimoine) : ${f(K.exist)} par mois.</p>`;
-  if(!K.ok) return H('Capacité d\'emprunt',form+base+'<p class="warn">Saisissez le taux proposé par votre banque et la durée.</p>');
+  if(!K.ok) return H('Capacité d\'emprunt',form+'<p class="warn" style="margin-top:12px">Saisissez le taux proposé par votre banque et la durée.</p>');
   const row=(lab,a,b,neg)=>`<tr><td>${lab}</td><td class="amt${neg?' neg':''}">${a}</td><td class="amt${neg?' neg':''}">${b}</td></tr>`,M=K.max,Cf=K.conf;
+  const box=(ti,sub,o,on)=>`<div class="pbox${on?' on':''}"><b>${ti}</b> <span class="mut">${sub}</span><span class="pbig">${f(o.cap)}</span><span class="mut">mensualité ${f(o.m)}${imm?` · bien jusqu'à ${f(o.prix)}`:` · budget ${f(o.tot)}`}</span></div>`;
+  const res=`<p style="margin:16px 0 0"><b>2. Ce que je peux emprunter</b></p><div class="pg2">${box('Confortable','sans changer de niveau de vie',Cf,1)}${box('Maximum','limite des banques : 35 % des revenus',M)}</div>`;
   const tbl=`<div class="tblw" style="margin-top:8px"><table><tr><th></th><th>Maximum banque (35 %)</th><th>Confortable</th></tr>
    ${row('Mensualité, assurance comprise',f(M.m),f(Cf.m))}${row('Capital empruntable',f(M.cap),f(Cf.cap))}${K.ap?row('+ Apport',f(K.ap),f(K.ap)):''}
    ${imm?row('Prix maximum du bien (hors frais de notaire '+(K.nf*100).toString().replace('.',',')+' %)',f(M.prix),f(Cf.prix)):row('Budget total',f(M.tot),f(Cf.tot))}
    ${row('Coût total du crédit (intérêts + assurance)',f(M.cout),f(Cf.cout))}${row('Taux d\'endettement après le prêt',M.taux.toFixed(1).replace('.',',')+' %',Cf.taux.toFixed(1).replace('.',',')+' %')}
    ${row('Revenus restants après tous les crédits',f(M.rav),f(Cf.rav))}</table></div>`;
   const notes=`<p class="mut">« Confortable » : mensualité égale à votre épargne conseillée (${f(K.cons)} par mois, onglet Synthèse)${C.type==='rp'&&+C.loyerAct?' + loyer actuel qui disparaît':''}${K.loy?' + loyer compté à 70 %':''}, sans dépasser 35 %. Votre niveau de vie actuel est conservé, mais l'épargne mensuelle sert alors à rembourser le prêt.</p>
-   ${imm&&+C.duree>25?'<p class="warn">Au-delà de 25 ans (27 ans dans le neuf), le prêt sort des règles du HCSF : la banque doit utiliser sa marge de dérogation (20 % des dossiers).</p>':''}
-   ${M.m<=0?'<p class="warn">Vos crédits en cours atteignent déjà 35 % des revenus : pas de nouveau prêt possible selon cette règle.</p>':''}
-   <div class="row"><button data-act="capadd" data-m="${Math.round(Cf.m)}">Ajouter la mensualité confortable (${f(Cf.m)}) à mes Projets</button><button data-act="capadd" data-m="${Math.round(M.m)}">Ajouter la mensualité maximum</button></div>
    <p class="mut">Estimation indicative, pas une offre de prêt ni un conseil financier. La banque étudie aussi le reste à vivre, l'apport, la stabilité de l'emploi et la tenue des comptes.</p>`;
-  return H('Capacité d\'emprunt',form+base+tbl+notes)+plView(K);
+  const wrn=`${imm&&+C.duree>25?'<p class="warn">Au-delà de 25 ans (27 ans dans le neuf), le prêt sort des règles du HCSF : la banque doit utiliser sa marge de dérogation (20 % des dossiers).</p>':''}
+   ${M.m<=0?'<p class="warn">Vos crédits en cours atteignent déjà 35 % des revenus : pas de nouveau prêt possible selon cette règle.</p>':''}`,btn=`<div class="row"><button data-act="capadd" data-m="${Math.round(Cf.m)}">Ajouter la mensualité confortable (${f(Cf.m)}) à mes Projets</button><button data-act="capadd" data-m="${Math.round(M.m)}">Ajouter la mensualité maximum</button></div>`;
+  return H('Capacité d\'emprunt',form+res+wrn+btn+`<details${capOpen?' open':''} data-det="cap"><summary>${capOpen?'Masquer':'Voir'} le détail du calcul</summary>${base+tbl+notes}</details>`);
 }
 function crState(){
   if(!S.cmpCr||!S.cmpCr.length){const C=capState(),t=C.taux||'3,4',d=+C.duree||20;S.cmpCr=[{id:'c1',name:'Banque A',cap:200000,taux:t,duree:d,ass:C.ass||0.3,frais:1500},{id:'c2',name:'Banque B',cap:200000,taux:t,duree:d,ass:C.ass||0.3,frais:1500}];}
@@ -1767,7 +1823,7 @@ function crView(){
   const inp=(o,fl,w,ty)=>`<input type="text"${ty?'':' inputmode="decimal"'} class="mi" style="width:${w}px" data-act="crv" data-id="${esc(o.id)}" data-f="${fl}" value="${esc(o[fl]==null?'':o[fl])}">`;
   const tr=(lab,fn,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${lab}</td>${L.map((o,i)=>`<td class="amt"${i===best&&cls==='rc'?' style="color:var(--ok)"':''}>${fn(o,Z[i],i)}</td>`).join('')}</tr>`;
   const R=(fn)=>(o,z,i)=>z?fn(z,i):'—';
-  const tbl=`<div class="tblw main" style="margin-top:8px"><table><tr><th></th>${L.map(o=>`<th>${inp(o,'name',110,1)}</th>`).join('')}</tr>
+  const tbl=`<div class="tblw main" style="margin-top:8px"><table class="nw"><tr><th></th>${L.map(o=>`<th>${inp(o,'name',110,1)}</th>`).join('')}</tr>
    ${tr('Capital emprunté (€)',o=>inp(o,'cap',90))}${tr('Taux nominal (%)',o=>inp(o,'taux',60))}${tr('Durée (ans)',o=>inp(o,'duree',50))}${tr('Assurance (% par an du capital)',o=>inp(o,'ass',55))}${tr('Frais de dossier et garantie (€)',o=>inp(o,'frais',80))}
    ${tr('Mensualité hors assurance',R(z=>f(z.mh)))}${tr('Assurance par mois',R(z=>f(z.ma)))}${tr('<b>Mensualité totale</b>',R((z,i)=>`<b${i===bestM?' style="color:var(--ok)"':''}>${f(z.mt)}</b>`),'p')}
    ${tr('Intérêts',R(z=>f(z.int)))}${tr('Assurance totale',R(z=>f(z.assT)))}${tr('Frais',R(z=>f(z.fr)))}${tr('<b>Coût total du crédit</b>',R(z=>`<b>${f(z.cout)}</b>`),'rc')}
@@ -1786,10 +1842,9 @@ function plView(K){
   const fv=y=>{const n=y*12,g=i?Math.pow(1+i,n):1;return {v:i?P*(g-1)/i+now*g:P*n+now,dep:P*n+now};};
   const rows=[5,10,20].map(y=>{const o=fv(y);return `<tr><td>${y} ans</td><td class="amt">${f(o.dep)}</td><td class="amt">${f(o.v-o.dep)}</td><td class="amt"><b>${f(o.v)}</b></td></tr>`;}).join('');
   return `<div class="card"><div class="row" style="justify-content:space-between"><b>Capacité de placement</b>${noteBtn('Patrimoine','Capacité de placement')}</div>
-   <table><tr><td>À placer chaque mois (épargne conseillée)</td><td class="amt"><b>${f(P)}</b></td></tr><tr><td>dont épargne déjà faite en moyenne</td><td class="amt">${f(-A.epa)}</td></tr>
-   <tr><td>Placable tout de suite (compte courant au-delà d'un mois de dépenses)</td><td class="amt">${lb?f(now):'—'}</td></tr></table>
+   <div class="pg2"><div class="pbox on"><b>Chaque mois</b> <span class="mut">épargne conseillée</span><span class="pbig">${f(P)}</span><span class="mut">vous mettez déjà ${f(-A.epa)} de côté en moyenne</span></div><div class="pbox"><b>Tout de suite</b> <span class="mut">au-delà d'un mois de dépenses sur le compte</span><span class="pbig">${lb?f(now):'—'}</span><span class="mut">${lb?`solde du compte ${f(lb.v)}`:'solde du compte inconnu'}</span></div></div>
    ${miss>0?`<p class="warn">D'abord, complétez l'épargne de précaution (3 mois de dépenses courantes : ${f(prec)}). Il manque ${f(miss)} sur vos livrets, soit environ ${P>0?Math.ceil(miss/P):'?'} mois à ce rythme.</p>`:`<p class="okb">Épargne de précaution atteinte (${f(liv)} sur vos livrets pour ${f(prec)} conseillés). Le reste peut aller vers des placements à plus long terme.</p>`}
-   <div class="row" style="margin-top:8px"><label class="mut">Rendement annuel espéré <input type="text" inputmode="decimal" class="mi" style="width:50px" data-act="cap" data-f="tauxPl" value="${esc(C.tauxPl)}"> %</label></div>
+   <p style="margin:16px 0 0"><b>Si je place cette somme</b></p><div class="row" style="margin-top:8px"><label class="mut">Rendement annuel espéré <input type="text" inputmode="decimal" class="mi" style="width:50px" data-act="cap" data-f="tauxPl" value="${esc(C.tauxPl)}"> %</label></div>
    <div class="tblw"><table><tr><th>Durée</th><th>Versé</th><th>Gains</th><th>Capital</th></tr>${rows}</table></div>
    <p class="mut">Calcul : ${f(P)} par mois + ${f(now)} au départ, intérêts composés chaque mois, avant impôts et frais. Le rendement n'est pas garanti. Ce n'est pas un conseil financier.</p></div>`;
 }
@@ -1815,7 +1870,7 @@ function helpView(){
   ${EDITION==='admin'?'<li><b>Version administrateur et VU</b> : gardez la version administrateur dans son propre dossier (Documents › Joseph › Administrateur). Enregistrez la VU générée dans Documents › Joseph › À envoyer. Elles ne se mélangent pas : chaque compte a ses propres données.</li>':''}</ul>`)
   +P('À quoi sert l\'application',`<p class="mut">Version ${APP_VERSION}. Mise à jour : remplacez le fichier par le nouveau, au même endroit, avec le même nom. Faites une sauvegarde avant.</p><p>Joseph lit vos relevés bancaires en PDF (LCL et les autres banques) et vos anciens tableaux Excel. Elle range chaque opération dans un poste et une ligne. Elle remplit un tableau annuel de septembre à août.</p>
   <p>Elle vous dit chaque mois combien vous avez gagné, dépensé et épargné, et combien il reste sur vos comptes. Elle surveille vos budgets et vos prélèvements, suit votre patrimoine et prépare vos projets.</p>
-  <p>Tout reste sur cet appareil. Les données sont chiffrées par votre mot de passe. Rien ne part sur internet, sauf la dictée des notes au micro. Le lecteur de PDF est inclus dans le fichier : l'application marche sans connexion.</p>`)
+  <p>Tout reste sur cet appareil. Les données sont chiffrées par votre mot de passe. Aucune donnée ne part sur internet, sauf la dictée des notes au micro. Le lecteur de PDF est inclus dans le fichier : l'application marche sans connexion.</p>`)
   +P('Les onglets',`<ul><li><b>À vérifier</b> : les opérations à classer. Afficher à classer, classées ou toutes. Trier par date, fréquence ou ordre alphabétique, dans un sens ou dans l'autre. Bouton « Laisser non classé » pour ce qui ne va nulle part.</li>
   <li><b>Tableau annuel</b> : récapitulatif en tête (solde début, revenus, dépenses, épargne, solde fin), puis tous les postes. Cliquez sur un montant pour voir ses opérations. Boutons « + Ajouter une ligne », « − Supprimer une ligne », « Pleine page ». Choix du compte si vous en avez plusieurs.</li>
   <li><b>Synthèse</b> : alertes, budgets du mois, prélèvements à venir et risque de découvert, épargne conseillée, graphiques par exercice ou sur 12, 24 ou 60 mois glissants, comparaison avec la période précédente, rapport du mois à imprimer.</li>
@@ -1860,7 +1915,7 @@ function adminView(){
   if(!A.priv) return C('Administration',`<p>Pour donner l'application à d'autres personnes, créez d'abord votre clé de signature. Elle sert à créer les codes d'activation. Elle reste chiffrée dans vos données.</p><button class="pri" data-act="admkey">Créer ma clé de signature</button>`);
   const notes=(A.notes||[]).map((x,i)=>({x,i})).sort((a,b)=>(a.x.done-b.x.done)||(a.x.date<b.x.date?1:-1));
   return C('1. Votre adresse e-mail',`<p class="mut">Les utilisateurs vous envoient leurs notes à cette adresse. Elle est incluse dans chaque code d'activation.</p><div class="row"><input type="text" id="adm-mail" value="${esc(A.mail||'')}" placeholder="vous@exemple.fr" size="30"><button data-act="admmail">Enregistrer</button></div>`)
-  +C('2. Version utilisateur',`<p class="mut">Empreinte de votre clé : <b>${A.fp||'—'}</b>. Elle s'affiche aussi sur l'écran d'activation de la version utilisateur : si elle diffère, retéléchargez la version utilisateur.</p><p class="mut">Fichier à donner aux utilisateurs. Téléchargez-le après avoir créé votre clé. Il contient votre clé publique (pas la clé secrète) : il n'accepte que vos codes. Il affiche le bandeau « prototype » et n'a pas d'onglet Administration. Version distribuée : ${APP_VERSION}. Les codes déjà donnés restent valables.</p><button class="pri" data-act="admuser">Enregistrer la VU sous…</button>`)
+  +C('2. Version utilisateur',`<div class="row" style="margin-bottom:8px"><label>Adresse web de l'application <input type="text" id="adm-url" value="${esc(A.url||'')}" placeholder="https://….github.io/joseph/" size="36"></label><button data-act="admurl">Enregistrer</button></div><p class="mut">Cette adresse est mise dans la VU et dans le message « Transmettre ». Enregistrez-la avant de créer la VU.</p><p class="mut">Empreinte de votre clé : <b>${A.fp||'—'}</b>. Elle s'affiche aussi sur l'écran d'activation de la version utilisateur : si elle diffère, retéléchargez la version utilisateur.</p><p class="mut">Fichier à donner aux utilisateurs. Téléchargez-le après avoir créé votre clé. Il contient votre clé publique (pas la clé secrète) : il n'accepte que vos codes. Il affiche le bandeau « prototype » et n'a pas d'onglet Administration. Version distribuée : ${APP_VERSION}. Les codes déjà donnés restent valables.</p><button class="pri" data-act="admuser">Enregistrer la VU sous…</button>`)
   +C('3. Codes d\'activation',`<p class="mut">Un code par personne, valable jusqu'à la date choisie.</p><div class="row"><input type="text" id="adm-name" placeholder="Nom de l'utilisateur" size="22"><input type="text" id="adm-umail" placeholder="Son e-mail (facultatif)" size="26"></div><div class="row" style="margin-top:6px"><span class="mut">Durée :</span><button data-act="admdur" data-m="1">1 mois</button><button data-act="admdur" data-m="6">6 mois</button><button data-act="admdur" data-m="12">1 an</button><label class="mut">jusqu'au <input type="date" id="adm-end"></label><button class="pri" data-act="admcode">Créer le code</button></div>
    ${admMsg?`<p class="warn">${esc(admMsg)}</p>`:''}${admLast?`<div class="okb" style="margin-top:10px"><b>Code créé pour ${esc(admWho)}.</b> Copiez-le et envoyez-le à l'utilisateur. Il apparaît aussi dans « 4. Utilisateurs ».</div><p style="word-break:break-all;font-family:monospace;font-size:12px;background:var(--grey);padding:8px">${esc(admLast)}</p><div class="row"><button class="pri" data-act="admsend" data-i="${admLastI}">Transmettre</button><button data-act="admcopy">Copier le code</button></div>`:''}
    <p class="mut">Limite : un expert qui modifie le fichier peut contourner le contrôle. C'est une protection dissuasive.</p>`)
@@ -1913,6 +1968,7 @@ function settingsView(){
   <div class="row"><button class="pri" data-act="pwchg">Modifier le mot de passe</button><button data-act="codenew">${WRAP&&WRAP.r?'Remplacer le code de secours':'Créer le code de secours'}</button></div></div>
   ${((S.custom||{}).hidden||[]).length?`<div class="card">${hd('Lignes supprimées')}<p class="mut">Lignes d'origine que vous avez supprimées. « Rétablir » les remet dans le tableau (vides).</p>${S.custom.hidden.map((h,i)=>`<div class="crow"><span>${esc(dispSub(h.name))} <span class="mut">· ${esc((BASE_POSTES.find(q=>q.id===h.poste)||{}).name||'')}</span></span><button data-act="unhide" data-i="${i}">Rétablir</button></div>`).join('')}</div>`:''}
   ${accList().filter(a=>a!=='excel'&&a!=='especes').length?`<div class="card">${hd('Comptes')}<p class="mut">Chaque relevé PDF est rattaché à son numéro de compte. Donnez un nom à chaque compte (compte joint, livret…). Les virements entre vos comptes sont reconnus à l'import et rangés dans « Virements entre mes comptes », qui ne compte ni en revenu ni en dépense.</p>${accList().filter(a=>a!=='excel'&&a!=='especes').map(a=>`<div class="crow"><span class="mut">${a==='?'?'Relevés importés avant la v17 (réimportez-les pour les rattacher)':'N° '+esc(a)}</span>${a==='?'?'':`<input type="text" data-act="accname" data-a="${esc(a)}" value="${esc((S.accNames||{})[a]||'')}" placeholder="Nom du compte" size="20">`}</div>`).join('')}</div>`:''}
+  ${(()=>{const M={};S.tx.forEach(t=>{const c=cardOf(t);if(c)M[cardK(c)]=c;});const k=Object.keys(M);return k.length?`<div class="card">${hd('Cartes bancaires')}<p class="mut">Nom affiché à côté des paiements par carte. Vide = nom lu sur le relevé.</p>${k.map(x=>`<div class="crow"><span class="mut">${M[x].n?'Carte n° …'+esc(M[x].n):'Carte'}${M[x].t?' · '+esc(M[x].t):''}</span><input type="text" data-act="cardname" data-a="${esc(x)}" value="${esc((S.cardNames||{})[x]||'')}" placeholder="Nom du titulaire" size="20"></div>`).join('')}</div>`:'';})()}
   <div class="card">${hd('Prénoms des adultes')}<p class="mut">Pour les lignes de salaire.</p><div class="row" style="margin:8px 0">${(S.adults||['Adulte 1','Adulte 2']).map((c,i)=>`<input type="text" data-act="adultname" data-i="${i}" value="${esc(c)}" size="14">`).join('')}</div></div>
   <div class="card">${hd('Prénoms des enfants')}<div class="row" style="margin:8px 0">${S.children.map((c,i)=>`<input type="text" data-act="childname" data-i="${i}" value="${esc(c)}" size="14">`).join('')}<button data-act="addchild">+ Ajouter un enfant</button></div></div>
   <div class="card">${hd('Sauvegarde chiffrée')}<p class="mut">Le fichier ne s'ouvre qu'avec votre mot de passe. Utilisez-le pour passer vos données sur un autre appareil. Dernière sauvegarde : ${S.lastBackup?S.lastBackup.split('-').reverse().join('/'):'aucune'}. Un rappel s'affiche après 7 jours.</p>
@@ -2025,10 +2081,12 @@ function chgOpen(){
   const R=(v,l)=>`<label class="crow" style="justify-content:flex-start;gap:8px"><input type="radio" name="sc" data-act="csc" data-v="${v}"${chg.scope===v?' checked':''}> ${l}</label>`;
   const rows=chg.scope==='case'?same.map(o=>`<label class="crow" style="justify-content:flex-start;gap:8px"><input type="checkbox" data-act="ctg" data-id="${esc(o.id)}"${chg.sel.has(o.id)?' checked':''}><span>${esc(o.date.slice(8,10)+'/'+o.date.slice(5,7)+'/'+o.date.slice(0,4))} · ${esc(o.label)} · ${o.kind==='debit'?'-':'+'}${f2(o.amount)} €<span class="mut"> · ${esc(o.poste?labelOf(o.poste,o.sub):'à classer')}</span></span></label>`).join(''):'';
   const nsel=chg.scope==='one'?1:chg.scope==='month'?1+nm:chg.scope==='year'?1+ny:1+chg.sel.size;
+  const od=document.querySelector('#dlgx .dlg'),st=od&&chg.scope==='case'?od.scrollTop:0;
   $('dlgx').innerHTML=`<div class="ov"><div class="card dlg" style="max-height:90vh;overflow:auto"><b>Changer l'attribution</b>
   <p class="mut">${esc(t.label)} → ${esc(labelOf(chg.poste,chg.sub))}${chg.kids?' · '+chg.kids.map(k=>esc(S.children[k]||'')).join(' + '):''}</p>
   ${R('one','Uniquement cette dépense')}${R('month',"Toutes les dépenses de l'enseigne pour le mois ("+nm+" autres)")}${R('year',"Toutes les dépenses de l'enseigne pour l'année ("+ny+" autres)")}${R('case','Choisir au cas par cas ('+same.length+' autres)')}
   ${rows}<div class="row" style="margin-top:10px"><button class="pri" data-act="cok">Appliquer à ${nsel} dépense${nsel>1?'s':''}</button><button data-act="cno">Annuler</button></div></div></div>`;
+  if(st)document.querySelector('#dlgx .dlg').scrollTop=st;
 }
 function chgClose(){chg=null;$('dlgx').innerHTML='';}
 async function chgApply(){
@@ -2179,14 +2237,15 @@ function xlPick(mode,one){const exs=xlExs(),cur=exOf(curYm());
 function projSheet(first){
   const P=projState(),sc=pjShown(P),cy=curYm(),agg=monthAgg();
   if(!Object.keys(agg).length) return null;
-  let months=[];
+  let months=[];const AN=/^\d+a$/.test(P.period);
   if(P.period==='12m'||P.period==='24m'||!P.period) for(let i=1;i<=(P.period==='24m'?24:12);i++)months.push(addM(cy,i));
+  else if(AN) for(let i=1;i<=24;i++)months.push(addM(cy,i));
   else{const ex=+P.period.slice(3);for(let i=0;i<12;i++)months.push(addM(ex+'-09',i));}
   const R=projCalc(sc,months,P,agg),N=165,NR=166,BLUE='E8EEF6',GREY='F3F4F6',T=a=>r2(a.reduce((x,y)=>x+y,0));
   const sTitle=sty({b:1,sz:13}),sSub=sty({i:1,color:'6B7280'}),sH=sty({b:1,fill:BLUE,bd:'m'}),sHR=sty({b:1,fill:BLUE,bd:'m',al:'right'});
   const sP=sty({b:1,fill:GREY,bd:'t'}),sPN=sty({b:1,fill:GREY,bd:'t',fmt:NR}),sD=sty({color:'4B5563',ind:2}),sDN=sty({color:'4B5563',fmt:NR});
   const sRc=sty({b:1,fill:BLUE}),sRcN=sty({b:1,fill:BLUE,fmt:NR}),sT=sty({b:1,bd:'t'}),sTN=sty({b:1,bd:'t',fmt:NR});
-  const rows=[{cells:[{v:'Projection à venir · scénario « '+(sc.name||'')+' »',s:sTitle}],ht:20},{cells:[{v:'Base : le même mois de l\'an dernier, sinon la moyenne des 12 derniers mois. Mois passés : montants réels. Export du '+new Date().toLocaleDateString('fr-FR')+'.',s:sSub}]}];
+  const rows=[{cells:[{v:'Projection à venir · scénario « '+(sc.name||'')+' »',s:sTitle}],ht:20},{cells:[{v:'Base : le même mois de l\'an dernier, sinon la moyenne des 12 derniers mois. Mois passés : montants réels.'+(AN?' Période de plusieurs années : les 24 prochains mois sont exportés.':'')+' Export du '+new Date().toLocaleDateString('fr-FR')+'.',s:sSub}]}];
   rows.push({cells:[{v:'Mois',s:sH}].concat(months.map(m=>({v:ymLab(m)+(R.vals[m].real?' (réel)':''),s:sHR})),[{v:'Total',s:sHR}])});
   const line=(lab,f,sl,sn,noTot)=>{const a=months.map(m=>r2(f(R.vals[m])));rows.push({cells:[{v:lab,s:sl}].concat(a.map(v=>({v,s:sn})),[noTot?{s:sn}:{v:T(a),s:sn}])});};
   const its=g=>sc.items.filter(x=>pjGrp(x)===g).forEach(x=>line('↳ '+(x.label||PJ_TYPES[x.type]),v=>{const o=v.it.find(y=>y.id===x.id);return o?o.v:0;},sD,sDN));
@@ -2254,6 +2313,7 @@ document.addEventListener('click',async e=>{
   {const ae=b.closest('.act'),tx=b.closest('.tx');if(ae&&b.dataset.id)pickH[b.dataset.id]=Math.max(pickH[b.dataset.id]||0,ae.offsetHeight);
    if(tx&&$('lst')&&$('lst').contains(tx)){const all=[...$('lst').querySelectorAll('.tx')];navMem={id:tx.dataset.tid,idx:all.indexOf(tx)};}}
   if(a==='login') return doLogin();
+  if(a==='majapp') return majApp();
   if(a==='ucreate') return createView();
   if(a==='ulogin') return userLoginView();
   if(a==='uhome') return homeView();
@@ -2278,9 +2338,15 @@ document.addEventListener('click',async e=>{
   if(a==='dirforget'){await idbSet(LS,null);delete S.dirName;delete S.dirSeen;await save();report='<div class="okb">Dossier oublié.</div>';return appView();}
   if(a==='cradd'){const L=crState(),o=Object.assign({},L[L.length-1]||{});o.id='c'+Date.now();o.name='Banque '+String.fromCharCode(65+L.length);L.push(o);await save();return appView();}
   if(a==='crdel'){S.cmpCr=crState().filter(x=>x.id!==b.dataset.id);await save();return appView();}
-  if(a==='crproj'){const o=crState().find(x=>x.id===b.dataset.id),z=o&&crCalc(o);if(!z) return alert2('Complétez le capital et la durée.');const P=projState(),sc=P.scen.find(x=>x.id===P.sel),st=addM(curYm(),3);
-    sc.items.push({id:'i'+Date.now(),type:'fixe',label:'Prêt '+(o.name||''),amount:Math.round(z.mt),start:st,end:addM(st,z.n-1)});await save();
-    report=`<div class="okb">Mensualité de ${f0(z.mt)} € (${esc(o.name||'')}) ajoutée au scénario « ${esc(sc.name)} », à partir de ${ymLab(st)}, sur ${z.n/12} ans. Voir l'onglet Projets à venir.</div>`;return appView();}
+  if(a==='crproj'){const o=crState().find(x=>x.id===b.dataset.id),z=o&&crCalc(o);if(!z) return alert2('Complétez le capital et la durée.');const P=projState();
+    return dlg(`<b>Ajouter ce crédit à mes projets</b><p>${esc(o.name||'Crédit')} : <b>${f0(z.mt)} € par mois</b> pendant ${String(+(z.n/12).toFixed(1)).replace('.',',')} ans, assurance comprise.</p><p class="mut">Il sera ajouté comme une ligne de dépense, dans l'onglet Projets à venir.</p>
+    <div style="display:grid;gap:8px"><label>Dans le scénario<br><select id="cp-sc">${P.scen.map(x=>`<option value="${esc(x.id)}"${x.id===P.sel?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="">+ Nouveau scénario « Prêt ${esc(o.name||'')} »</option></select></label>
+    <label>Première mensualité<br><input type="month" id="cp-st" value="${addM(curYm(),3)}"></label></div>
+    <div class="row" style="margin-top:12px"><button class="pri" data-act="crprojok" data-id="${esc(o.id)}">Ajouter</button><button data-act="dno">Annuler</button></div>`);}
+  if(a==='crprojok'){const o=crState().find(x=>x.id===b.dataset.id),z=o&&crCalc(o),st=$('cp-st').value;if(!z||!st) return;const P=projState();let sc=P.scen.find(x=>x.id===$('cp-sc').value);
+    if(!sc){sc={id:'s'+Date.now(),name:('Prêt '+(o.name||'')).trim(),items:[]};P.scen.push(sc);P.show.push(sc.id);}
+    sc.items.push({id:'i'+Date.now(),type:'fixe',label:('Prêt '+(o.name||'')).trim(),amount:Math.round(z.mt),freq:1,start:st,end:addM(st,z.n-1)});$('dlgx').innerHTML='';await save();
+    report=`<div class="okb">Mensualité de ${f0(z.mt)} € ajoutée au scénario « ${esc(sc.name)} », à partir de ${ymLab(st)}. À voir dans l'onglet Projets à venir.</div>`;return appView();}
   if(a==='capadd'){const K=capCalc(),m=+b.dataset.m;if(!m) return alert2('Mensualité nulle : rien à ajouter.');const P=projState(),sc=P.scen.find(x=>x.id===P.sel),st=addM(curYm(),3);
     sc.items.push({id:'i'+Date.now(),type:'fixe',label:'Prêt '+CAP_T[K.C.type].toLowerCase(),amount:m,start:st,end:addM(st,K.n-1)});await save();
     report=`<div class="okb">Mensualité de ${f0(m)} € ajoutée au scénario « ${esc(sc.name)} », à partir de ${ymLab(st)}, sur ${K.n/12} ans. Voir l'onglet Projets à venir.</div>`;return appView();}
@@ -2373,12 +2439,20 @@ document.addEventListener('click',async e=>{
     if(a==='paadd'){const n=$('pa-name').value.trim(),v=num('pa-val');if(!n||isNaN(v)) return alert2('Saisissez un nom et une valeur.');S.pat.assets.push({id:'a'+Date.now(),type:$('pa-type').value,name:n,value:v,date:new Date().toISOString().slice(0,10)});}
     else{const n=$('pd-name').value.trim(),c=num('pd-crd'),m=num('pd-mens');if(!n||isNaN(c)) return alert2('Saisissez un nom et le capital restant dû.');S.pat.debts.push({id:'d'+Date.now(),name:n,crd:c,mens:isNaN(m)?0:m,fin:$('pd-fin').value||''});}
     report='';await save();return appView();}
+  if(a==='pated'){patEd=b.dataset.k;appView();const n=$('pe-name');if(n)n.focus();return;}
+  if(a==='patno'){patEd='';return appView();}
+  if(a==='patok'){const [k,id]=b.dataset.k.split('|'),x=S.pat[k].find(y=>y.id===id),n=$('pe-name').value.trim();if(!n) return alert2('Saisissez un nom.');
+    x.name=n;if(k==='assets')x.type=$('pe-type').value;else x.fin=$('pe-fin').value||'';patEd='';report='';await save();return appView();}
+  if(a==='patmv'){const [k,id]=b.dataset.k.split('|'),L=S.pat[k],i=L.findIndex(y=>y.id===id),j=i+(+b.dataset.d);if(i<0||j<0||j>=L.length) return;[L[i],L[j]]=[L[j],L[i]];await save();return appView();}
   if(a==='patdel'){const [k,id]=b.dataset.k.split('|');S.pat[k]=S.pat[k].filter(x=>x.id!==id);await save();return appView();}
   if(a==='admkey'){const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);S.admin=S.admin||{};S.admin.priv=await crypto.subtle.exportKey('jwk',kp.privateKey);S.admin.pub=await crypto.subtle.exportKey('jwk',kp.publicKey);S.admin.fp=await keyPrint(S.admin.pub);await save();report='<div class="okb">Clé de signature créée. Elle est chiffrée avec vos données. Faites une sauvegarde.</div>';return appView();}
   if(a==='admmail'){S.admin=S.admin||{};S.admin.mail=$('adm-mail').value.trim();await save();report='<div class="okb">Adresse enregistrée.</div>';return appView();}
-  if(a==='admuser'){const src=APP_SRC.replace("const EDITION='admin';const ADMIN_PUB=null;","const EDITION='user';const ADMIN_PUB="+JSON.stringify({kty:S.admin.pub.kty,crv:S.admin.pub.crv,x:S.admin.pub.x,y:S.admin.pub.y})+";");
-    if(src===APP_SRC) return alert2('Création impossible : fichier modifié.');
-    const r=await saveAsFile('Joseph utilisateur.html','text/html','.html','Joseph – version utilisateur',()=>src);if(!r) return;report=`<div class="okb">VU enregistrée${r==='dl'?' dans Téléchargements':' : '+esc(r)}. Envoyez-la avec le bouton « Transmettre » de chaque utilisateur.</div>`;return appView();}
+  if(a==='admurl'){let u=$('adm-url').value.trim();if(u&&!/^https?:/i.test(u))u='https://'+u;if(u&&!/\/$|\.html$/i.test(u))u+='/';
+    if(u&&!/^https:\/\/[\w-]+(\.[\w-]+)+(\/[\w.~-]+)*\/?$/.test(u)) return alert2('Adresse non valable. Copiez celle de GitHub : Settings, puis Pages.');
+    S.admin=S.admin||{};S.admin.url=u;await save();report=`<div class="okb">${u?'Adresse enregistrée : '+esc(u):'Adresse retirée.'}</div>`;return appView();}
+  if(a==='admuser'){const web=S.admin.url||'',src=APP_SRC.replace("const APP_URL='';","const APP_URL="+JSON.stringify(web)+";").replace("const EDITION='admin';const ADMIN_PUB=null;","const EDITION='user';const ADMIN_PUB="+JSON.stringify({kty:S.admin.pub.kty,crv:S.admin.pub.crv,x:S.admin.pub.x,y:S.admin.pub.y})+";");
+    if(!src.includes("const EDITION='user';const ADMIN_PUB={")) return alert2('Création impossible : fichier modifié.');
+    const r=await saveAsFile(web?'index.html':'Joseph utilisateur.html','text/html','.html','Joseph – version utilisateur',()=>src);if(!r) return;report=`<div class="okb">VU enregistrée${r==='dl'?' dans Téléchargements':' : '+esc(r)}. ${web?'Déposez-la sur GitHub sous le nom index.html.':'Envoyez-la avec le bouton « Transmettre » de chaque utilisateur.'}</div>`;return appView();}
   if(a==='admcode'){admMsg='';admLast='';admWho='';
     try{const n=$('adm-name').value.trim(),e=$('adm-end').value,um=(($('adm-umail')||{}).value||'').trim(),mi=$('adm-mail')?$('adm-mail').value.trim():'';S.admin=S.admin||{};if(mi)S.admin.mail=mi;
       if(!n){admMsg='Tapez le nom de l\'utilisateur.';return appView();}
@@ -2394,9 +2468,9 @@ document.addEventListener('click',async e=>{
   if(a==='admsend'){const i=+b.dataset.i,c=(S.admin.codes||[])[i];if(!c) return;
     const prev=S.admin.codes.some((x,j)=>j!==i&&norm(x.n).trim()===norm(c.n).trim()&&(x.d||'')<=(c.d||'')),fin=c.e.split('-').reverse().join('/');
     const body=prev?`Bonjour ${c.n},\n\nVotre accès à Joseph est prolongé jusqu'au ${fin}.\n\nDans Joseph : onglet Paramètres, partie « Mon accès ». Collez ce nouveau code, puis cliquez sur « Valider le code » :\n\n${c.code}\n\nVos données sont conservées.\n\nCordialement`
-      :`Bonjour ${c.n},\n\nVoici votre accès à Joseph, l'application de gestion du foyer. Il est valable jusqu'au ${fin}.\n\n1. Enregistrez le fichier joint « Joseph utilisateur.html » dans un dossier fixe (par exemple Documents > Joseph). Ouvrez-le avec Chrome ou Edge.\n2. Cliquez sur « Je crée mon compte ».\n3. Nom donné : ${c.n}\n4. Code d'activation :\n\n${c.code}\n\n5. Choisissez votre nom de connexion et votre mot de passe.\n\nVos données restent sur votre appareil, chiffrées. Je n'y ai pas accès. Pour découvrir l'application sans rien saisir : bouton « Découvrir avec un compte de démonstration ».\n\nCordialement`;
+      :`Bonjour ${c.n},\n\nVoici votre accès à Joseph, l'application de gestion du foyer. Il est valable jusqu'au ${fin}.\n\n${S.admin.url?`1. Ouvrez cette adresse avec Chrome ou Edge : ${S.admin.url}`:'1. Enregistrez le fichier joint « Joseph utilisateur.html » dans un dossier fixe (par exemple Documents > Joseph). Ouvrez-le avec Chrome ou Edge.'}\n2. Cliquez sur « Je crée mon compte ».\n3. Nom donné : ${c.n}\n4. Code d'activation :\n\n${c.code}\n\n5. Choisissez votre nom de connexion et votre mot de passe.\n\nVos données restent sur votre appareil, chiffrées. Je n'y ai pas accès.\n\nCordialement`;
     copyText(body);location.href='mailto:'+(c.mail||'').replace(/[^\w@.+-]/g,'')+'?subject='+encodeURIComponent(prev?'Joseph : prolongation de votre accès':'Joseph : votre accès')+'&body='+encodeURIComponent(body);
-    report=`<div class="okb">Message pour ${esc(c.n)} ouvert dans votre messagerie${prev?'':'. Joignez le fichier « Joseph utilisateur.html » avant d\'envoyer'}. Il est aussi copié, pour le coller ailleurs si besoin.</div>`;return appView();}
+    report=`<div class="okb">Message pour ${esc(c.n)} ouvert dans votre messagerie${prev||S.admin.url?'':'. Joignez le fichier « Joseph utilisateur.html » avant d\'envoyer'}. Il est aussi copié, pour le coller ailleurs si besoin.</div>`;return appView();}
   if(a==='admcp'){const ok=await copyText(S.admin.codes[+b.dataset.i].code);report=ok?'<div class="okb">Code de '+esc(S.admin.codes[+b.dataset.i].n)+' copié.</div>':'<div class="warn">Copie impossible.</div>';return appView();}
   if(a==='admcopy'){const ok=await copyText(admLast);report=ok?'<div class="okb">Code copié.</div>':'<div class="warn">Copie impossible : sélectionnez le code.</div>';return appView();}
   if(a==='admnotes'){const n=parseNotes($('adm-paste').value);if(!n.length) return alert2('Aucune note reconnue dans ce texte.');S.admin=S.admin||{};S.admin.notes=(S.admin.notes||[]).concat(n);await save();report=`<div class="okb">${n.length} note${n.length>1?'s':''} ajoutée${n.length>1?'s':''}.</div>`;return appView();}
@@ -2471,8 +2545,9 @@ document.addEventListener('click',async e=>{
     else if(a==='wzpre'){wiz.pre=b.dataset.v;}
     else if(a==='wzno') wiz={i:wiz.i+1,form:false,added:false};
     else if(a==='wzadd'){const W=WZ[wiz.i],amt=parseFloat(($('wz-amt').value||'').replace(/\s/g,'').replace(',','.')),st=$('wz-start').value,en=$('wz-end')?$('wz-end').value:'';
-      if(isNaN(amt)||!amt) return alert2('Saisissez un montant.');if(!st) return alert2('Choisissez le mois.');if(en&&en<st) return alert2('La fin est avant le début.');
-      sc.items.push({id:'i'+Date.now(),type:W.type,label:$('wz-lab').value.trim()||wiz.pre||'',amount:amt,start:st,end:en||''});wiz.form=false;wiz.added=true;report='';await save();}
+      const ln=W.line?$('wz-line').value:'';if(W.line&&!ln) return alert2('Choisissez la ligne du tableau.');
+      if(isNaN(amt)||(!amt&&!W.line)) return alert2('Saisissez un montant.');if(!st) return alert2('Choisissez le mois.');if(en&&en<st) return alert2('La fin est avant le début.');
+      sc.items.push({id:'i'+Date.now(),type:W.type,label:$('wz-lab').value.trim()||wiz.pre||(ln?ln.slice(ln.indexOf('|')+1):''),amount:W.line?Math.abs(amt):amt,start:st,end:en||'',...(ln?{line:ln}:{})});wiz.form=false;wiz.added=true;report='';await save();}
     return appView();
   }
   if(a==='pjdet') return pjDetOpen(b.dataset.m,b.dataset.g);
@@ -2482,26 +2557,28 @@ document.addEventListener('click',async e=>{
     await save();appView();return pjDetOpen(m,gk);}
   if(a&&a.startsWith('pj')&&a!=='pjsel'&&a!=='pjper'&&a!=='pjexc'&&a!=='pjitem'&&a!=='pjon'&&a!=='pjadj'&&a!=='pjthr'&&a!=='pjadjmax'&&a!=='pjthrmax'){
     const P=projState(),sc=P.scen.find(x=>x.id===P.sel);
-    if(a==='pjadd'){let amt=parseFloat(($('pj-amt').value||'').replace(/\s/g,'').replace(',','.'));const st=$('pj-start').value,en=$('pj-end').value,ty0=$('pj-type').value,stp=ty0==='dstop'||ty0==='rstop';let line='',lab0='';
-      if(stp){line=$('pj-line').value;if(!line) return alert2('Choisissez la ligne du tableau.');const L=pjLines(),f=L.d.concat(L.r).find(x=>x.k===line),isR=L.r.some(x=>x.k===line);
-        if((ty0==='rstop')!==isR) return alert2(ty0==='rstop'?'Choisissez une ligne de revenus.':'Choisissez une ligne de dépenses.');
-        const stop=$('pj-mode').value==='stop';if(stop&&(isNaN(amt)||!amt))amt=Math.round(f?f.avg:0);lab0=(stop?'Arrêt ':'Baisse ')+line.slice(line.indexOf('|')+1);}
-      if(isNaN(amt)||!amt) return alert2('Saisissez un montant.');if(!st) return alert2('Choisissez le mois de début.');if(en&&en<st) return alert2('La fin est avant le début.');
+    if(a==='pjadd'){let amt=parseFloat(($('pj-amt').value||'').replace(/\s/g,'').replace(',','.'));const st=$('pj-start').value,en=$('pj-end').value,ty0=$('pj-type').value,stp=ty0==='dset'||ty0==='rset';let line='',lab0='';
+      if(stp){line=$('pj-line').value;if(!line) return alert2('Choisissez la ligne du tableau.');const isR=line.split('|')[0]==='rev'||(POSTES.find(p=>p.id===line.split('|')[0])||{}).grp==='rev';
+        if((ty0==='rset')!==isR) return alert2(ty0==='rset'?'Choisissez une ligne de revenus.':'Choisissez une ligne de dépenses.');lab0=line.slice(line.indexOf('|')+1);
+        if(isNaN(amt)) return alert2('Tapez le nouveau montant (0 = arrêt).');}
+      if(!stp&&(isNaN(amt)||!amt)) return alert2('Saisissez un montant.');if(!st) return alert2('Choisissez le mois de début.');if(en&&en<st) return alert2('La fin est avant le début.');
       {const ty=$('pj-type').value,fq=ty==='once'||ty==='in'?0:+$('pj-freq').value;const it={id:'i'+Date.now(),type:ty,label:$('pj-lab').value.trim()||lab0,amount:stp?Math.abs(amt):amt,freq:fq,start:st,end:fq===0?'':(en||'')};if(line)it.line=line;sc.items.push(it);}}
     else if(a==='pjdel') sc.items=sc.items.filter(x=>x.id!==b.dataset.id);
     else if(a==='pjmod'){pjModOpen(sc,b.dataset.id);return;}
     else if(a==='pjmsave'){const x=sc.items.find(y=>y.id===b.dataset.id);if(!x) return;const amt=parseFloat(($('pjm-amt').value||'').replace(/\s/g,'').replace(',','.')),st=$('pjm-start').value,ty=$('pjm-type').value,fq=ty==='once'||ty==='in'?0:+$('pjm-freq').value,en=fq===0?'':$('pjm-end').value;
-      if(isNaN(amt)||!amt) return pjModOpen(sc,x.id,'Saisissez un montant.');if(!st) return pjModOpen(sc,x.id,'Choisissez le mois de début.');if(en&&en<st) return pjModOpen(sc,x.id,'La fin est avant le début.');
-      if((ty==='dstop'||ty==='rstop')&&!$('pjm-line').value) return pjModOpen(sc,x.id,'Choisissez la ligne du tableau.');if(ty==='dstop'||ty==='rstop')x.line=$('pjm-line').value;else delete x.line;x.type=ty;x.freq=fq;x.label=$('pjm-lab').value.trim();x.amount=amt;x.start=st;x.end=en||'';$('dlgx').innerHTML='';}
-    else if(a==='pjpick'){if(P.scen.find(x=>x.id===b.dataset.id))P.sel=b.dataset.id;}
+      const ls=ty==='dset'||ty==='rset';if(isNaN(amt)||(!amt&&!ls)) return pjModOpen(sc,x.id,'Saisissez un montant.');if(!st) return pjModOpen(sc,x.id,'Choisissez le mois de début.');if(en&&en<st) return pjModOpen(sc,x.id,'La fin est avant le début.');
+      if(pjIsLine(ty)&&!$('pjm-line').value) return pjModOpen(sc,x.id,'Choisissez la ligne du tableau.');if(ls&&(ty==='rset')!==((POSTES.find(p=>p.id===$('pjm-line').value.split('|')[0])||{}).grp==='rev')) return pjModOpen(sc,x.id,ty==='rset'?'Choisissez une ligne de revenus.':'Choisissez une ligne de dépenses.');if(pjIsLine(ty))x.line=$('pjm-line').value;else delete x.line;x.type=ty;x.freq=fq;x.label=$('pjm-lab').value.trim();x.amount=ls?Math.abs(amt):amt;x.start=st;x.end=en||'';$('dlgx').innerHTML='';}
+    else if(a==='pjend'){if($('pj-amt')&&$('pj-amt').value.trim()&&!confirm('Une ligne tapée n\'est pas encore ajoutée (bouton « Ajouter »). Valider sans elle ?')) return;const n=$('pj-name')&&$('pj-name').value.trim();if(n)sc.name=n;pjEd=false;await save();report=`<div class="okb">Scénario « ${esc(sc.name)} » validé.</div>`;return appView();}
+    else if(a==='pjpick'){if(P.scen.find(x=>x.id===b.dataset.id)){P.sel=b.dataset.id;pjEd=true;report='';await save();appView();const c=$('pj-card');if(c)window.scrollTo(0,c.getBoundingClientRect().top+scrollY-document.querySelector('.hdr').offsetHeight-10);return;}}
     else if(a==='pjren'){const n=$('pj-name').value.trim();if(n)sc.name=n;}
-    else if(a==='pjnew'){const id='s'+Date.now();P.scen.push({id,name:'Scénario '+(P.scen.length+1),items:[]});P.sel=id;P.show.push(id);}
-    else if(a==='pjdup'){const id='s'+Date.now();P.scen.push({id,name:sc.name+' (copie)',items:JSON.parse(JSON.stringify(sc.items))});P.sel=id;P.show=[id];}
-    else if(a==='pjrm'){if(P.scen.length<2) return alert2('Gardez au moins un scénario.');P.scen=P.scen.filter(x=>x.id!==sc.id);P.sel=P.scen[0].id;}
+    else if(a==='pjnew'){const id='s'+Date.now();P.scen.push({id,name:'Scénario '+(P.scen.length+1),items:[]});P.sel=id;P.show.push(id);pjEd=true;}
+    else if(a==='pjdup'){const id='s'+Date.now();P.scen.push({id,name:sc.name+' (copie)',items:JSON.parse(JSON.stringify(sc.items))});P.sel=id;P.show=[id];pjEd=true;}
+    else if(a==='pjrm'){if(P.scen.length<2) return alert2('Gardez au moins un scénario.');P.scen=P.scen.filter(x=>x.id!==sc.id);P.sel=P.scen[0].id;pjEd=false;}
     else return;
     report='';await save();return appView();
   }
   if(a==='stex'){stmtEx=+b.dataset.e;return appView();}
+  if(a==='pattab'){patTab=b.dataset.k;report='';return appView();}
   if(a==='sortdir'){S.sortDir=S.sortDir==='desc'?'asc':'desc';await saveUi();return appView();}
   if(a==='view'){S.view=b.dataset.m;await saveUi();return appView();}
   if(a==='sort'){S.sort=b.dataset.m;await saveUi();return appView();}
@@ -2532,15 +2609,16 @@ document.addEventListener('change',async e=>{
   if(a==='cap'){const C=capState(),fl=t.dataset.f;C[fl]=t.tagName==='SELECT'?t.value:t.value.trim();
     if(fl==='type'){if(t.value==='auto'&&+C.duree>7)C.duree=5;if(t.value!=='auto'&&+C.duree<10)C.duree=25;}
     await saveUi();return appView();}
-  if(a==='pjtype'){const bx=$('pj-stopbox');if(bx)bx.style.display=t.value==='dstop'||t.value==='rstop'?'':'none';return;}
+  if(a==='pjtype'){const bx=$('pj-stopbox');if(bx)bx.style.display=pjIsLine(t.value)?'':'none';return;}
   if(a==='pjitem'){const P=projState(),sc=P.scen.find(x=>x.id===P.sel),x=sc.items.find(y=>y.id===t.dataset.id),f=t.dataset.f;if(!x) return;
-    if(f==='on')x.on=t.checked;else if(f==='freq')x.freq=+t.value;else if(f==='amount'){const n=parseFloat(t.value.replace(/\s/g,'').replace(',','.'));if(!isNaN(n))x.amount=n;}else x[f]=t.value;
+    if(f==='on')x.on=t.checked;else if(f==='freq')x.freq=+t.value;else if(f==='amount'){const n=parseFloat(t.value.replace(/\s/g,'').replace(',','.'));if(!isNaN(n))x.amount=pjSet(x)?Math.abs(n):n;}else if(f==='type'&&pjIsLine(t.value)&&t.value!==x.type){const v=t.value;appView();pjModOpen(sc,x.id,'Choisissez la ligne du tableau et tapez le nouveau montant, puis « Enregistrer ».');$('pjm-type').value=v;return;}else{x[f]=t.value;if(f==='type')delete x.line;}
     if(x.end&&x.end<x.start)x.end='';await save();return appView();}
   if(a==='pjshow'){const P=projState(),id=t.dataset.id;P.show=P.show.filter(x=>x!==id);if(t.checked)P.show.push(id);await save();return appView();}
   if(a==='pjon'){const P=projState(),x=P.scen.find(y=>y.id===t.dataset.id);if(x){x.on=t.checked;await save();}return appView();}
   if(a==='pjadj'||a==='pjthr'||a==='pjadjmax'||a==='pjthrmax'){const P=projState(),sc=P.scen.find(x=>x.id===P.sel);if(a==='pjadj')sc.adj=t.checked;else if(a==='pjadjmax')sc.adjMax=t.checked;else{const n=parseFloat(t.value.replace(/\s/g,'').replace(',','.'));if(!isNaN(n)&&n>=0)sc[a==='pjthr'?'thr':'thrMax']=n;}
     if(sc.adj&&sc.adjMax&&(+sc.thrMax||10000)<=(+sc.thr||2000)){sc.adjMax=false;report='<div class="warn">Le maximum doit être plus haut que le minimum.</div>';}await save();return appView();}
   if(a==='pjsel'||a==='pjper'||a==='pjexc'||a==='pjnoepa'||a==='pjlh'||a==='pjgr'||a==='pjgd'){const P=projState();if(a==='pjsel')P.sel=t.value;else if(a==='pjper')P.period=t.value;else if(a==='pjnoepa')P.noEpa=t.checked;else if(a==='pjlh')P.lh=+t.value;else if(a==='pjgr'||a==='pjgd'){const v=parseFloat(String(t.value).replace(',','.'));P[a==='pjgr'?'gr':'gd']=isFinite(v)?Math.max(-10,Math.min(15,v)):0;}else P.exc=t.checked;await saveUi();appView();}
+  if(a==='cardname'){S.cardNames=S.cardNames||{};const v=t.value.trim();if(v)S.cardNames[t.dataset.a]=v;else delete S.cardNames[t.dataset.a];await save();}
   if(a==='accname'){S.accNames=S.accNames||{};S.accNames[t.dataset.a]=t.value.trim();await save();}
   if(a==='adultname'){S.adults=S.adults||['Adulte 1','Adulte 2'];S.adults[+t.dataset.i]=t.value.trim()||('Adulte '+(+t.dataset.i+1));await save();}
   if(a==='childname'){S.children[+t.dataset.i]=t.value||('Enfant '+(+t.dataset.i+1));await save();}
@@ -2583,7 +2661,17 @@ async function getAccs(){
     if(old.length||one){for(const x of old){const h=await accHash(x.n);if(!A[h])A[h]={code:x.code,vk:x.vk};}localStorage.removeItem('depenses_activations');localStorage.removeItem('depenses_activation');localStorage.setItem('depenses_accounts',JSON.stringify(A));}}catch(e){}
   return A;}
 function setAccs(A){try{localStorage.setItem('depenses_accounts',JSON.stringify(A));}catch(e){}}
-const userHead=()=>`<h1>${LOGO}Joseph</h1><p class="warn">${esc(PROTO_TXT)}</p>`;
+const updBtn=()=>EDITION==='user'?`<button class="note" data-act="majapp">Mettre à jour l'application</button>`:'';
+const userHead=()=>`<div class="row" style="justify-content:space-between"><h1>${LOGO}Joseph <span class="mut" style="font-size:13px;font-weight:400">version ${APP_VERSION}</span></h1>${updBtn()}</div><p class="warn">${esc(PROTO_TXT)}</p>`;
+const updDlg=(ti,h,x)=>dlg(`<b>${ti}</b>${h}<div class="row" style="margin-top:12px">${x||''}<button data-act="dno">Fermer</button></div>`);
+async function majApp(){
+  if(!/^https?:$/.test(location.protocol)) return updDlg('Mettre à jour l\'application',APP_URL?`<p>Vous utilisez un fichier enregistré sur votre appareil. La dernière version est en ligne. À faire une seule fois :</p><ol style="margin:6px 0 0 18px;padding:0"><li>Ici : Paramètres, faites une sauvegarde chiffrée.</li><li>Ouvrez l'adresse ci-dessous.</li><li>Cliquez sur « Je crée mon compte » : même nom et même code d'activation.</li><li>Dans Paramètres, « Restaurer une sauvegarde » : choisissez le fichier.</li></ol><p>Ensuite, utilisez toujours cette adresse :<br><a href="${esc(APP_URL)}" target="_blank" rel="noopener">${esc(APP_URL)}</a></p><p class="mut">Gardez ce fichier tant que vous n'avez pas vérifié vos données en ligne.</p>`:'<p>Demandez l\'adresse web de Joseph à la personne qui vous a donné l\'application.</p>');
+  updDlg('Mise à jour','<p>Recherche de la dernière version…</p>');
+  let n=0;try{const r=await fetch(location.href.split('#')[0],{cache:'reload',credentials:'omit'});if(!r.ok) throw 0;const m=(await r.text()).match(/const EDITION='user';[\s\S]{0,400}?const APP_VERSION=(\d+);/);if(!m) throw 0;n=+m[1];}
+  catch(e){return updDlg('Mise à jour impossible','<p>La dernière version n\'a pas pu être lue. Vérifiez votre connexion internet, puis réessayez. Vos données sont inchangées.</p>','<button class="pri" data-act="majapp">Réessayer</button>');}
+  if(n<=APP_VERSION) return updDlg('Votre application est à jour',`<p>Version ${APP_VERSION}.</p>`);
+  updDlg('Mise à jour',`<p>Installation de la version ${n}… Reconnectez-vous ensuite avec votre mot de passe.</p>`);setTimeout(()=>location.reload(),1200);
+}
 function homeView(){
   $('app').innerHTML=`<div class="card login" style="max-width:560px">${userHead()}
   <div style="display:grid;gap:10px;margin-top:14px"><button class="pri" data-act="ucreate" style="padding:14px">Je crée mon compte</button><button data-act="ulogin" style="padding:14px">J'ai déjà un compte, je me connecte</button><button data-act="demo" style="padding:14px">Découvrir avec un compte de démonstration</button></div></div>`;
